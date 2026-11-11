@@ -1,0 +1,48 @@
+{
+  "inspectedOn": "2026-11-11",
+  "method": "Authenticated read-only Netlify UI and ordinary Chrome storefront navigation",
+  "settingsChanged": false,
+  "project": "guteli",
+  "publishedDeploy": "6af16395b3a595e8a855b534",
+  "publishedCommit": "3d6af9773f3610d2a2e05bd5aabc8c6b4d97e76b",
+  "autoPublishing": true,
+  "uiBuildCommand": "npm run build",
+  "uiPublishDirectory": ".next",
+  "uiFunctionsDirectory": "netlify/functions",
+  "uiNodeVersion": "24.x",
+  "repositoryNodeOverride": "22",
+  "repositoryBuildCommand": "NODE_ENV=production npm run production:check && npm run build",
+  "untrustedForkDeploys": "Require approval",
+  "branchDeploys": "Production branch only",
+  "deployPreviews": "Any pull request against production/branch deploy branches",
+  "secretValuesRevealed": false,
+  "secretsPresentInFourContexts": true,
+  "independentPreviewResourcesVerified": false,
+  "flags": {
+    "COMMERCIAL_ORDERS_ENABLED": false,
+    "NEXT_PUBLIC_DEMO_MODE": true,
+    "PAYMENTS_ENABLED": false,
+    "WHATSAPP_NOTIFICATIONS_ENABLED": false,
+    "DELIVERY_MAPS_ENABLED": false,
+    "DELIVERY_PROVIDER_APPROVED": false,
+    "DELIVERY_COVERAGE_ENABLED": false
+  },
+  "storageProvider": "netlify-blobs",
+  "publishedFunctions": ["___netlify-server-handler"],
+  "ownerEmailFunctionPublished": false,
+  "emailVariablesPresent": false,
+  "resendKeyPresent": false,
+  "blobStoresObserved": "Three deployment stores; no application photo store listed",
+  "browserStorefront": {
+    "homeAccessible": true,
+    "menuAccessible": true,
+    "demoVisible": true,
+    "productsVisible": 0
+  },
+  "consolePublicProbe": {
+    "requests": 9,
+    "responseStatus": 401,
+    "usableAsApplicationBenchmark": false
+  },
+  "productionApplicationCookiesAndHeadersVerified": false
+}

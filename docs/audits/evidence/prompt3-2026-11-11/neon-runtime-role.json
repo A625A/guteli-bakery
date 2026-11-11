@@ -1,0 +1,30 @@
+{
+  "branchId": "br-calm-mud-bcf5zuc8",
+  "syntheticDataOnly": true,
+  "productionChanged": false,
+  "beforeUpgrade": {
+    "migrationCount": 17,
+    "hashesVerified": true,
+    "paymentTableAbsent": true
+  },
+  "afterUpgrade": {
+    "migrationCount": 18,
+    "hashesVerified": true,
+    "repeatedMigrationUnchanged": true
+  },
+  "runtime": {
+    "actualRestrictedLogin": true,
+    "betterAuthLifecycle": true,
+    "catalogAndOrder": true,
+    "paymentAndRefund": true,
+    "immutableEvidence": true,
+    "audit": true,
+    "outboxSimulatedAcceptance": true,
+    "realMessagesSent": 0
+  },
+  "tls": {
+    "encrypted": true,
+    "certificateAuthorized": true
+  },
+  "finishedAt": "2026-11-11T20:28:34.996Z"
+}

@@ -1,0 +1,134 @@
+{
+  "started_on": "2026-11-10",
+  "closed_on": "2026-11-11",
+  "timezone": "America/Guatemala",
+  "initial_head": "3d6af9773f3610d2a2e05bd5aabc8c6b4d97e76b",
+  "head_at_close": "2f3946ca9289aba6f92e9c301a119fddbeda8435",
+  "concurrent_git_update": "Another process advanced main; no tested source bytes changed during final checks. This assessment made no commit, push or deployment.",
+  "node_version": "v23.9.0",
+  "installed_versions": {
+    "next": "16.4.2",
+    "better-auth": "1.7.18",
+    "pg": "8.23.0"
+  },
+  "results": {
+    "unit": {
+      "passed": 442,
+      "failed": 0,
+      "files": 66,
+      "command": "npm test -- --maxWorkers=2",
+      "log": "/private/tmp/guteli-security-unit-current.log"
+    },
+    "postgresql_integration": {
+      "passed": 269,
+      "failed": 0,
+      "files": 34,
+      "command": "npm run test:integration",
+      "execution": "isolated, original timeouts",
+      "log": "/private/tmp/guteli-security-integration-isolated-final.log"
+    },
+    "browser_auth_users_checkout_payments": {
+      "passed": 24,
+      "failed": 0,
+      "intentionally_skipped_demo": 1,
+      "log": "/private/tmp/guteli-security-browser-current.log"
+    },
+    "browser_demo": {
+      "passed": 1,
+      "failed": 0,
+      "log": "/private/tmp/guteli-security-demo-current.log"
+    },
+    "production_build_and_privacy_browser": {
+      "passed": 1,
+      "failed": 0,
+      "command": "playwright test --config=playwright.privacy.config.ts",
+      "log": "/private/tmp/guteli-security-privacy-current.log"
+    },
+    "client_private_canaries": {
+      "files_checked": 35,
+      "matches": 0,
+      "command": "node scripts/check-client-secrets.mjs",
+      "log": "/private/tmp/guteli-security-client-bundle-final.log"
+    },
+    "typecheck": {
+      "passed": true,
+      "log": "/private/tmp/guteli-security-typecheck-current.log"
+    },
+    "eslint": {
+      "passed": true,
+      "log": "/private/tmp/guteli-security-lint-current.log"
+    },
+    "npm_audit": {
+      "explicit_payload_authorization": true,
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      }
+    }
+  },
+  "earlier_runs": {
+    "unit_resource_contention": "5 failures in create-owner-cli, eslint-config, health-timeout (2), privacy-cli; passed unchanged with two workers.",
+    "integration_resource_contention": "3 timeouts in admin-auth-lifecycle, admin-catalog, distributed-auth-rate-limit; all passed unchanged in isolated final run.",
+    "browser_setup": "Two incomplete temporary handoff configurations discarded; complete configuration repeated after final source changes."
+  },
+  "scope": {
+    "adversarial_testing": "local synthetic databases only",
+    "database_names": ["guteli_test"],
+    "isolated_loopback_ports": [49827, 52062],
+    "online_payment_provider": false,
+    "real_notifications": false,
+    "neon_access": "Project/branch metadata and one read-only system-role SELECT only; no customer data or writes.",
+    "production_configuration_verified": false,
+    "production_restore_verified": false,
+    "full_browser_suite": false
+  },
+  "source_stability": {
+    "files_fingerprinted": 433,
+    "changes_during_final_validation": [],
+    "snapshot_sha256": "4c54d2735a6a0cde06883af7996f290ba5aff22c2eb2e4b7f3373f56054d8d7e"
+  },
+  "tested_file_sha256": {
+    "scripts/check-client-secrets.mjs": "ec2b72fb1b611a349a68f0d14e0f016344550b0be209ec0134e8448e9217de7a",
+    "src/server/auth/auth.ts": "10c32b13ccc2779c61c52533b1974ad724f32f7d562ad933734549577dc383f1",
+    "src/server/auth/admin-users.ts": "0234c4605659e5ed4a36c01ddc23ff4aeb57c322a14582af82400ce8ec038256",
+    "src/server/auth/admin-auth-route-policy.ts": "39286b81fba28d7585513e8069c976bbe2095ff6d9518ffae44981f226e020d3",
+    "src/server/auth/credential-revocation.ts": "40554d1dd7f08a2689fe9e546df1723f4d3cba2205b8fe308447367261fdf0c9",
+    "src/server/auth/login-protection.ts": "03bab6fe32a33bc7d1aa1696e065d8f44bb46c8c8572d60bb67bb06added1185",
+    "src/server/auth/rate-limit-storage.ts": "77580182d6ecf9962403ed0fd3ed7ba5ecf582d6d8c1684273d6e1d24b4dad85",
+    "src/server/observability/safe-log.ts": "1cb1bb8aa93a14cb7594a0f077616d8ed5c6922205c90492a3f0cd2d7b819d34",
+    "src/server/orders/create-order.ts": "09861625730945694c040586c5de179dc93c356569d6f9cf15038a53a3be0eb0",
+    "src/server/orders/repository.ts": "3d835cecad8e98ffbbd5413498b9ad82852f097696444284c7cff32ee1d8bf3a",
+    "src/server/products/catalog-mutation-lock.ts": "6dde171f5d0c4c7d006b99472c73eb860e4df95ae969388cbb3043e29a4526c9",
+    "src/server/products/repository.ts": "436cc652e8b839be90e1b908f45c0bb90059dda1c27ccc05eb4b6f775e072fa4",
+    "tests/integration/admin-auth-lifecycle.test.ts": "7c6a37bbd1e4612a2bcb194501ffe958614df787e813fe9299876a1a9b10f0ca",
+    "tests/integration/admin-boundary-matrix.test.ts": "7a27b3f6a1a660041d39b2d14185c4e95cac5044c744fd50d8126d115946593d",
+    "tests/integration/catalog-read-concurrency.test.ts": "491c67890af2413ffea86adb0c6831f32ac225c50b917ac502b8621a3db2d248",
+    "tests/integration/credential-revocation.test.ts": "63ddcd5c3aa6a9254798fc0169df2344e20c3f15019c2a9a765ed3b321af656b",
+    "tests/integration/distributed-auth-rate-limit.test.ts": "bacf2855d2a76998c3d70875314089a14dc27af687c29b1b9f80cb7e5fdba772",
+    "tests/integration/owner-provisioning.test.ts": "fa72cafa4e76cbcd14eddbea5fce0505b531ab4b0876d310433fed76023f1326",
+    "tests/integration/prompt4-auth-security.test.ts": "0b280bb683be8ac5296e7079c35978880403c3ffdd3e47fb0f4552e0e799531f",
+    "tests/integration/prompt4-orders-security.test.ts": "5df11649bb681a9c6f788e57aedf8025600f04855a02509ccb39292e2141087b",
+    "tests/integration/public-products.test.ts": "68b33d2747efe33bea8617eb6b56143b97fb75334006e5c4827f1d4847f7fbca",
+    "tests/unit/admin-auth-route-policy.test.ts": "fca6fa7603c645162ce3ed6ef5ab4492d4862b642cad2b6376649f805bfcf3cb",
+    "tests/unit/client-secret-check.test.ts": "0bb19f4135acdfa1be10e37cc13da14150116ac9a93a489e00794505ebe59fe4",
+    "tests/unit/security-rendering.test.tsx": "a9699d5daf9e1a9f614351fec41d2fcaded6f362a1ad7fb77fb63e9f3345ee33",
+    "package.json": "f55e1c45282409c83d30e8337e25d8359dfd53cc50832d89492645442b844c9e",
+    "package-lock.json": "aa6781c2a231363932dbe17eb4886f143bc7c282187666d1aba8d47b049116cc",
+    "next.config.ts": "d6830ace1fc5e3449070329e0f9a2ac7ad6dc2da721b05ae8774f760fc6a78a1",
+    "netlify.toml": "7129bc4dde7d0f2ae0daa011ef51db61d8f7d6563e147bccdf386c8662768781",
+    "playwright.privacy.config.ts": "83f89f6bfc18d72e58936e86967ce4ccb9576b32f3d542962017b2c202ec45f8",
+    "vitest.integration.config.ts": "c3a64ba0bb4d21a215b95ee6476051569b1b1d7a0ab0ec6eac7cf7811cd7cb5b"
+  },
+  "post_validation_changes": [
+    {
+      "file": "tests/integration/credential-revocation.test.ts",
+      "change": "Prettier whitespace only; TypeScript scanner token sequence verified identical.",
+      "tested_sha256": "6261454c23b523c11475cb94e0cce8042daabc9809017e61d81eae12a9ba4a3a",
+      "formatted_sha256": "63ddcd5c3aa6a9254798fc0169df2344e20c3f15019c2a9a765ed3b321af656b"
+    }
+  ]
+}

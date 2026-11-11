@@ -2,6 +2,8 @@
 
 Esta guía describe las funciones preparadas localmente. La tienda mantiene los pagos en línea y los mensajes automáticos de WhatsApp desactivados. No se ha autorizado un despliegue de producción. Todos los importes de pedidos están en quetzales y los horarios se muestran para Guatemala.
 
+Para MFA, códigos de recuperación, phishing, cierre de sesiones, incidentes y respaldos, consulta la [guía de seguridad del dueño](seguridad-del-dueno.md).
+
 ## Ingresar y proteger el acceso
 
 1. Abre el panel administrativo e ingresa tu correo y contraseña.

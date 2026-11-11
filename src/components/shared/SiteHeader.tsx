@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link, { useLinkStatus } from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useRef, type MouseEvent } from 'react';
 
@@ -83,6 +83,20 @@ function normalizePath(path: string) {
   return path === '/' ? path : path.replace(/\/$/, '');
 }
 
+function NavigationLabel({ label }: { label: string }) {
+  const { pending } = useLinkStatus();
+  return (
+    <>
+      <span className={`site-nav__label${pending ? ' is-pending' : ''}`}>
+        {label}
+      </span>
+      <span className="visually-hidden" aria-live="polite" aria-atomic="true">
+        {pending ? `Cargando ${label.toLowerCase()}…` : ''}
+      </span>
+    </>
+  );
+}
+
 function NavigationLinks() {
   const pathname = usePathname();
 
@@ -103,7 +117,7 @@ function NavigationLinks() {
                 aria-current={isCurrent ? 'page' : undefined}
               >
                 {icon}
-                <span className="site-nav__label">{label}</span>
+                <NavigationLabel label={label} />
               </Link>
             )}
           </li>

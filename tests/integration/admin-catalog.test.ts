@@ -353,6 +353,94 @@ const productDtoKeys = [
 
 describe('protected catalog administration', () => {
   beforeEach(resetDatabase);
+  it('preserves current photograph metadata when editing and hiding a photographed product', async () => {
+    const actor = await enrolledActor();
+    const category = await createCategory(actor.jar);
+    const created = await createProduct(actor.jar, category.category.id);
+    const [image] = await db
+      .insert(productImages)
+      .values({
+        productId: created.product.id,
+        storageKey: 'catalog/test/current.webp',
+        mimeType: 'image/webp',
+        width: 100,
+        height: 80,
+        sortOrder: 0,
+      })
+      .returning();
+    await db.insert(productImages).values({
+      productId: created.product.id,
+      storageKey: 'catalog/test/removed.webp',
+      mimeType: 'image/webp',
+      width: 50,
+      height: 50,
+      removedAt: new Date(),
+    });
+    const expectedImages = [
+      {
+        id: image.id,
+        storageKey: image.storageKey,
+        mimeType: image.mimeType,
+        width: image.width,
+        height: image.height,
+        sortOrder: image.sortOrder,
+      },
+    ];
+    let version = created.product.version;
+    for (const active of [true, false]) {
+      if (!active) {
+        const hiddenCategory = await PATCH_CATEGORY(
+          jsonRequest(
+            `http://localhost:3000/api/admin/categories/${category.category.id}`,
+            'PATCH',
+            actor.jar,
+            {
+              name: 'Panes prueba',
+              slug: 'panes-prueba',
+              active: false,
+              sortOrder: 5,
+              expectedVersion: category.category.version,
+              confirmAffectedProducts: true,
+            },
+          ),
+          { params: Promise.resolve({ id: category.category.id }) },
+        );
+        expect(hiddenCategory.status).toBe(200);
+      }
+      const response = await PATCH_PRODUCT(
+        jsonRequest(
+          `http://localhost:3000/api/admin/products/${created.product.id}`,
+          'PATCH',
+          actor.jar,
+          productInput(category.category.id, {
+            name: 'Pan editado con fotografía',
+            priceMinor: 1800,
+            active,
+            expectedVersion: version,
+          }),
+        ),
+        { params: Promise.resolve({ id: created.product.id }) },
+      );
+      expect(response.status).toBe(200);
+      const payload = (await response.json()) as {
+        product: { version: number; images: unknown };
+      };
+      expect(payload.product).toMatchObject({ active, priceMinor: 1800 });
+      expect(payload.product.images).toEqual(expectedImages);
+      expect(
+        (await adminGetProduct(created.product.id, actor.jar.headers()))
+          ?.images,
+      ).toEqual(expectedImages);
+      version = payload.product.version;
+    }
+    expect(
+      await db
+        .select({ id: productImages.id })
+        .from(productImages)
+        .where(eq(productImages.productId, created.product.id)),
+    ).toHaveLength(2);
+  });
+
   it('manages scheduled promotions with protected versioned writes and a disable toggle', async () => {
     const actor = await enrolledActor();
     const category = await createCategory(actor.jar);

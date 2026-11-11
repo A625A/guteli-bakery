@@ -1,3 +1,4 @@
+import { invalidatePublicCatalog } from '@/server/products/public-catalog-cache';
 import { readBoundedJson } from '@/server/http/read-bounded-json';
 import { z } from 'zod';
 
@@ -81,6 +82,7 @@ export async function PATCH(
       request.headers,
       requestId,
     );
+    invalidatePublicCatalog();
     return Response.json(result, {
       headers: privateAdminCatalogHeaders(requestId),
     });
@@ -106,6 +108,7 @@ export async function DELETE(
       request.headers,
       requestId,
     );
+    invalidatePublicCatalog();
     return Response.json(result, {
       headers: privateAdminCatalogHeaders(requestId),
     });

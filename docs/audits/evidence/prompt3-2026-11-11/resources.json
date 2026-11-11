@@ -1,0 +1,40 @@
+{
+  "createdForThisTask": {
+    "neonBranch": "br-calm-mud-bcf5zuc8",
+    "neonEndpoint": "ep-wild-bar-bcazb4wg",
+    "databases": ["guteli", "guteli_runtime_repeat_test"],
+    "syntheticOnly": true,
+    "testComputeObservedIdleAfterSuspend": true,
+    "branchAndDataRetainedForReview": true,
+    "productionBranchChanged": false
+  },
+  "localClusters": [
+    {
+      "port": 58981,
+      "purpose": "disposable integration/runtime role"
+    },
+    {
+      "port": 58985,
+      "purpose": "disposable browser/performance"
+    },
+    {
+      "port": 58987,
+      "purpose": "synthetic independent backup restore"
+    }
+  ],
+  "noPaidServiceAdded": true,
+  "localCleanup": {
+    "role": {
+      "port": 58981,
+      "stopped": true
+    },
+    "performance": {
+      "port": 58985,
+      "stopped": true
+    },
+    "backup": {
+      "port": 58987,
+      "stopped": true
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "sameEnvironmentAcrossBuilds": true,
+  "node": "v23.9.0",
+  "publicDemoMode": false,
+  "commercialLocalSyntheticTestsOnly": true,
+  "productionChanged": false,
+  "sendsEnabled": false,
+  "countsVerified": true,
+  "archivedMeasurementSources": ["measure.cjs.txt", "count.cjs.txt"],
+  "runtimeIsolation": "Separate empty uploads roots and query logs per fixture; no product images in timing fixture",
+  "instrumentationOverhead": "Synchronous count-only SQL logging; wall times are indicative"
+}

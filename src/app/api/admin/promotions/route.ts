@@ -1,3 +1,4 @@
+import { invalidatePublicCatalog } from '@/server/products/public-catalog-cache';
 import { readBoundedJson } from '@/server/http/read-bounded-json';
 import { getRequestId } from '@/server/observability/request-id';
 import {
@@ -35,10 +36,12 @@ export async function POST(request: Request) {
   const parsed = promotionInputSchema.safeParse(body);
   if (!parsed.success) return adminCatalogValidationError(requestId);
   try {
-    return Response.json(
-      await savePromotion(parsed.data, request.headers, requestId),
-      { status: 201, headers: privateAdminCatalogHeaders(requestId) },
-    );
+    const result = await savePromotion(parsed.data, request.headers, requestId);
+    invalidatePublicCatalog();
+    return Response.json(result, {
+      status: 201,
+      headers: privateAdminCatalogHeaders(requestId),
+    });
   } catch (error) {
     return promotionErrorResponse(error, requestId);
   }

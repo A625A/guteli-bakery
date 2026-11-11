@@ -238,7 +238,11 @@ test('an owner creates, edits, reorders, and deactivates a product with immediat
   await expect(page.getByRole('status')).toHaveText('Producto actualizado.');
   const refreshedEditedProduct = await editRefreshResponse;
   expect(refreshedEditedProduct.status()).toBe(200);
-  expect(await refreshedEditedProduct.finished()).toBeNull();
+  // A canceled RSC can leave Playwright finished() pending after headers.
+  // These cells are server-rendered, so assert the committed refresh result.
+  await expect(
+    page.getByRole('row', { name: /Primero navegador editado/ }),
+  ).toContainText('Q 27.50');
 
   const browserImage = await sharp({
     create: {
@@ -269,7 +273,9 @@ test('an owner creates, edits, reorders, and deactivates a product with immediat
   await expect(page.getByRole('status')).toHaveText('Producto actualizado.');
   const refreshedUploadedProduct = await uploadRefreshResponse;
   expect(refreshedUploadedProduct.status()).toBe(200);
-  expect(await refreshedUploadedProduct.finished()).toBeNull();
+  await expect(
+    page.getByRole('row', { name: /Primero navegador editado/ }).locator('img'),
+  ).toBeVisible();
   const activePreview = page.getByAltText(
     'Fotografía actual de Primero navegador editado',
   );
@@ -339,7 +345,17 @@ test('an owner creates, edits, reorders, and deactivates a product with immediat
   await expect(page.getByRole('status')).toHaveText('Producto desactivado.');
   const refreshedDeactivatedProduct = await deactivateRefreshResponse;
   expect(refreshedDeactivatedProduct.status()).toBe(200);
-  expect(await refreshedDeactivatedProduct.finished()).toBeNull();
+  const refreshedDeactivatedProductVersion = (await (
+    await deactivateResponse
+  ).json()) as {
+    product: { version: number };
+  };
+  await expect(
+    page.getByText(
+      `Versión ${refreshedDeactivatedProductVersion.product.version}. Las imágenes actuales se muestran solo a administradores autenticados.`,
+      { exact: true },
+    ),
+  ).toBeVisible();
   await page
     .getByLabel('Nombre del producto')
     .fill('Primero navegador editado inactivo');
@@ -360,7 +376,17 @@ test('an owner creates, edits, reorders, and deactivates a product with immediat
   await expect(page.getByRole('status')).toHaveText('Producto actualizado.');
   const refreshedInactiveProduct = await inactiveEditRefreshResponse;
   expect(refreshedInactiveProduct.status()).toBe(200);
-  expect(await refreshedInactiveProduct.finished()).toBeNull();
+  const refreshedInactiveProductVersion = (await (
+    await inactiveEditResponse
+  ).json()) as {
+    product: { version: number };
+  };
+  await expect(
+    page.getByText(
+      `Versión ${refreshedInactiveProductVersion.product.version}. Las imágenes actuales se muestran solo a administradores autenticados.`,
+      { exact: true },
+    ),
+  ).toBeVisible();
   const inactivePreview = page.getByAltText(
     /Fotografía actual de Primero navegador editado/,
   );
@@ -396,7 +422,17 @@ test('an owner creates, edits, reorders, and deactivates a product with immediat
   await expect(inactivePreview).toHaveCount(0);
   const refreshedProduct = await removeRefreshResponse;
   expect(refreshedProduct.status()).toBe(200);
-  expect(await refreshedProduct.finished()).toBeNull();
+  const refreshedProductVersion = (await (
+    await removeImageResponse
+  ).json()) as {
+    product: { version: number };
+  };
+  await expect(
+    page.getByText(
+      `Versión ${refreshedProductVersion.product.version}. Las imágenes actuales se muestran solo a administradores autenticados.`,
+      { exact: true },
+    ),
+  ).toBeVisible();
 
   await page.goto('/menu');
   await expect(
@@ -471,7 +507,7 @@ test('an owner creates, edits, reorders, and deactivates a product with immediat
   const overflowUpdatedResponse = await overflowEditResponse;
   expect(overflowUpdatedResponse.status()).toBe(200);
   const overflowUpdated = (await overflowUpdatedResponse.json()) as {
-    product: { categoryId: string; priceMinor: number };
+    product: { categoryId: string; priceMinor: number; version: number };
   };
   expect(overflowUpdated.product).toMatchObject({
     categoryId: overflowCategory.id,
@@ -482,7 +518,12 @@ test('an owner creates, edits, reorders, and deactivates a product with immediat
   );
   const refreshedOverflowProduct = await overflowRefreshResponse;
   expect(refreshedOverflowProduct.status()).toBe(200);
-  expect(await refreshedOverflowProduct.finished()).toBeNull();
+  await expect(
+    page.getByText(
+      `Versión ${overflowUpdated.product.version}. Las imágenes actuales se muestran solo a administradores autenticados.`,
+      { exact: true },
+    ),
+  ).toBeVisible();
   await page.getByText('Duplicar o retirar producto', { exact: true }).click();
   await page.getByLabel('Nombre de la copia').fill('Copia de prueba');
   await expect(

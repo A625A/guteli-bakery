@@ -1,3 +1,4 @@
+import { invalidatePublicCatalog } from '@/server/products/public-catalog-cache';
 import {
   commercialOrdersEnabled,
   commercialDemoResponse,
@@ -272,6 +273,7 @@ export function createPostOrderHandler(
         database,
       });
 
+      if (result.kind === 'created') invalidatePublicCatalog();
       return Response.json(
         { order: result.order },
         {

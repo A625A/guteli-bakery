@@ -17,8 +17,10 @@ vi.hoisted(() => {
 vi.mock('server-only', () => ({}));
 
 import { POST } from '@/app/api/auth/[...all]/route';
+import { GET as getAdminUsers } from '@/app/api/admin/users/route';
 import { getAdminSessionAccess } from '@/server/auth/admin-page-access';
 import { auth } from '@/server/auth/auth';
+import { createAdminUser, updateAdminUser } from '@/server/auth/admin-users';
 import { provisionOwner } from '@/server/auth/provision-owner';
 
 import { session, user } from '@/server/db/schema';
@@ -89,11 +91,24 @@ async function authPost(
   return response;
 }
 
-async function enrollOwner() {
-  const email = 'owner@example.test';
-  const setupPassword = 'setup-password-that-is-at-least-14-characters';
-  const password = 'changed-password-that-is-at-least-14-characters';
-  await provisionOwner({ email, name: 'Propietaria', password: setupPassword });
+type EnrollmentCredentials = Readonly<{
+  email: string;
+  setupPassword: string;
+  password: string;
+}>;
+
+async function prepareEnrollment(input?: EnrollmentCredentials) {
+  const { email, setupPassword, password } = input ?? {
+    email: 'owner@example.test',
+    setupPassword: 'setup-password-that-is-at-least-14-characters',
+    password: 'changed-password-that-is-at-least-14-characters',
+  };
+  if (!input)
+    await provisionOwner({
+      email,
+      name: 'Propietaria',
+      password: setupPassword,
+    });
 
   const jar = new CookieJar();
   expect(
@@ -133,14 +148,24 @@ async function enrollOwner() {
   const encodedSecret = new URL(enrollment.totpURI).searchParams.get('secret');
   expect(encodedSecret).toBeTruthy();
   const secret = new TextDecoder().decode(base32.decode(encodedSecret!));
-  const generated = await auth.api.generateTOTP({ body: { secret } });
-  const verification = await authPost('two-factor/verify-totp', generated, jar);
+  return { backupCodes: enrollment.backupCodes, email, jar, password, secret };
+}
+
+async function enrollOwner(input?: EnrollmentCredentials) {
+  const enrolled = await prepareEnrollment(input);
+  const generated = await auth.api.generateTOTP({
+    body: { secret: enrolled.secret },
+  });
+  const verification = await authPost(
+    'two-factor/verify-totp',
+    generated,
+    enrolled.jar,
+  );
   expect({
     body: await verification.clone().json(),
     status: verification.status,
   }).toMatchObject({ status: 200 });
-
-  return { backupCodes: enrollment.backupCodes, email, jar, password, secret };
+  return enrolled;
 }
 
 async function challengeFor(enrolled: Awaited<ReturnType<typeof enrollOwner>>) {
@@ -397,5 +422,147 @@ describe('credential and challenge revocation HTTP boundary', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it.each([
+    ['revoke-sessions', 401],
+    ['sign-out', 200],
+  ] as const)(
+    'cannot restore a session after %s interrupts initial MFA enrollment',
+    async (path, expectedStatus) => {
+      const enrolled = await prepareEnrollment();
+      const originalCookie = enrolled.jar.header();
+      const originalJar = new CookieJar();
+      for (const pair of originalCookie.split('; ')) {
+        const separator = pair.indexOf('=');
+        originalJar.set(pair.slice(0, separator), pair.slice(separator + 1));
+      }
+      const context = await auth.$context;
+      const original = context.internalAdapter.createSession.bind(
+        context.internalAdapter,
+      );
+      let entered!: () => void;
+      let release!: () => void;
+      const paused = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const resume = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const spy = vi
+        .spyOn(context.internalAdapter, 'createSession')
+        .mockImplementation(async (...args) => {
+          entered();
+          await resume;
+          return original(...args);
+        });
+      const generated = await auth.api.generateTOTP({
+        body: { secret: enrolled.secret },
+      });
+      const completing = authPost(
+        'two-factor/verify-totp',
+        generated,
+        enrolled.jar,
+      );
+      try {
+        await paused;
+        expect((await authPost(path, {}, originalJar)).status).toBe(
+          expectedStatus,
+        );
+        await expect(db.select().from(session)).resolves.toHaveLength(0);
+      } finally {
+        release();
+      }
+      try {
+        expect((await completing).status).toBe(401);
+        await expect(db.select().from(session)).resolves.toHaveLength(0);
+        await expect(
+          getAdminSessionAccess(new Headers({ cookie: enrolled.jar.header() })),
+        ).resolves.toMatchObject({ policy: 'UNAUTHENTICATED' });
+      } finally {
+        spy.mockRestore();
+      }
+    },
+  );
+
+  it.each(['SET_ROLE', 'DISABLE_AND_REENABLE'] as const)(
+    'invalidates a pending owner MFA challenge after %s',
+    async (mutation) => {
+      const actor = await enrollOwner();
+      const actorHeaders = new Headers({
+        cookie: actor.jar.header(),
+        origin: 'http://localhost:3000',
+      });
+      const created = await createAdminUser(
+        {
+          kind: 'CREATE',
+          email: 'second-owner@example.test',
+          name: 'Second owner',
+          role: 'ADMIN',
+        },
+        actorHeaders,
+        'create-second-owner',
+      );
+      await updateAdminUser(
+        { kind: 'SET_ROLE', userId: created.user.id, role: 'OWNER' },
+        actorHeaders,
+        'promote-second-owner',
+      );
+      const target = await enrollOwner({
+        email: created.user.email,
+        setupPassword: created.setupCredential,
+        password: 'second-owner-password-at-least-14-characters',
+      });
+      const pending = await challengeFor(target);
+      if (mutation === 'SET_ROLE') {
+        await updateAdminUser(
+          { kind: 'SET_ROLE', userId: created.user.id, role: 'ADMIN' },
+          actorHeaders,
+          'demote-second-owner',
+        );
+      } else {
+        await updateAdminUser(
+          { kind: 'SET_ACTIVE', userId: created.user.id, active: false },
+          actorHeaders,
+          'disable-second-owner',
+        );
+        await updateAdminUser(
+          { kind: 'SET_ACTIVE', userId: created.user.id, active: true },
+          actorHeaders,
+          'reenable-second-owner',
+        );
+      }
+      expect(
+        (
+          await authPost(
+            'two-factor/verify-backup-code',
+            { code: target.backupCodes[0] },
+            pending,
+          )
+        ).status,
+      ).toBe(401);
+      await expect(
+        getAdminSessionAccess(new Headers({ cookie: pending.header() })),
+      ).resolves.toMatchObject({ policy: 'UNAUTHENTICATED' });
+      await expect(getAdminSessionAccess(actorHeaders)).resolves.toMatchObject({
+        policy: 'ALLOWED',
+        principal: { role: 'OWNER' },
+      });
+    },
+  );
+
+  it('rejects an eight-hour-old MFA session at admin GET despite renewed database expiry', async () => {
+    const enrolled = await enrollOwner();
+    await db.update(session).set({
+      mfaVerifiedAt: new Date(Date.now() - 8 * 60 * 60 * 1000),
+      expiresAt: new Date(Date.now() + 8 * 60 * 60 * 1000),
+    });
+    const result = await getAdminUsers(
+      new Request('http://localhost:3000/api/admin/users', {
+        headers: { cookie: enrolled.jar.header() },
+      }),
+    );
+    expect(result.status).toBe(401);
+    await expect(db.select().from(session)).resolves.toHaveLength(0);
   });
 });

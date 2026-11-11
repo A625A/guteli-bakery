@@ -1,3 +1,4 @@
+import { invalidatePublicCatalog } from '@/server/products/public-catalog-cache';
 import { getRequestId } from '@/server/observability/request-id';
 import {
   addProductImage,
@@ -36,6 +37,7 @@ export async function POST(request: Request) {
       requestId,
       storage: createObjectStorage(),
     });
+    invalidatePublicCatalog();
     return Response.json(result, {
       status: 201,
       headers: privateAdminCatalogHeaders(requestId),

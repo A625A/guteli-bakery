@@ -13,6 +13,7 @@ import {
   requireOwner,
   type AuthorizedActor,
 } from './authorize';
+import { revokeAdminUserCredentials } from './credential-revocation';
 import {
   assertRecentReauthentication,
   MAX_REAUTHENTICATION_AGE_SECONDS,
@@ -416,7 +417,7 @@ export async function updateAdminUser(
       (mutation.kind === 'SET_ACTIVE' && mutation.active === false) ||
       (mutation.kind === 'SET_ROLE' && mutation.role !== target.role)
     ) {
-      await transaction.delete(session).where(eq(session.userId, target.id));
+      await revokeAdminUserCredentials(transaction, target.id);
     }
     await writeAudit(transaction, {
       actorId: actor.userId,

@@ -54,6 +54,12 @@ a:focus-visible {
   border: 0;
 }
 
+.site-nav__label.is-pending {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 0.25em;
+}
+
 button:focus-visible,
 input:focus-visible,
 textarea:focus-visible,

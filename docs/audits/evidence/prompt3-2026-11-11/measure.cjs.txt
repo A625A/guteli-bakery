@@ -1,0 +1,32 @@
+const fs = require('node:fs');
+const { performance } = require('node:perf_hooks');
+const [label, scenario, origin, queryFile, outputFile] = process.argv.slice(2);
+const quantile = (values,p) => [...values].sort((a,b)=>a-b)[Math.max(0,Math.ceil(values.length*p)-1)];
+const readQueries = () => fs.existsSync(queryFile) ? fs.readFileSync(queryFile,'utf8').trim().split('\n').filter(Boolean) : [];
+async function request(path) {
+  const before = readQueries().length;
+  const start = performance.now();
+  const response = await fetch(origin+path, { headers: { 'x-performance-probe': 'synthetic-local' } });
+  const ttfbMs = performance.now()-start;
+  const body = await response.text();
+  const totalMs = performance.now()-start;
+  const queries = readQueries().slice(before);
+  const csp = response.headers.get('content-security-policy') ?? '';
+  return { status: response.status, ttfbMs, totalMs, bytes: Buffer.byteLength(body), queryCount: queries.length, publicSelects: queries.filter(v=>v==='public_products'||v==='public_promotions').length, queryKinds: queries, emptyMenu: body.includes('productos') && !body.includes('Pan de prueba 01'), syntheticProductVisible: body.includes('Pan de prueba 01'), headers: { cacheControl: response.headers.get('cache-control'), cspNonce: /nonce-/.test(csp), cspUnsafeEval: csp.includes("'unsafe-eval'"), frame: response.headers.get('x-frame-options'), nosniff: response.headers.get('x-content-type-options'), referrer: response.headers.get('referrer-policy') } };
+}
+(async()=>{
+  const cold = {};
+  for (const path of ['/','/menu/']) cold[path]=await request(path);
+  const warm = {};
+  const samples = scenario === 'empty' ? 5 : 20;
+  for (const path of ['/','/menu/']) {
+    const rows = [];
+    for(let n=0;n<samples;n++) rows.push(await request(path));
+    warm[path] = { samples, p50TtfbMs: quantile(rows.map(v=>v.ttfbMs),.5), p95TtfbMs: quantile(rows.map(v=>v.ttfbMs),.95), p50TotalMs: quantile(rows.map(v=>v.totalMs),.5), p95TotalMs: quantile(rows.map(v=>v.totalMs),.95), queryCount: rows.reduce((sum,v)=>sum+v.queryCount,0), publicSelects: rows.reduce((sum,v)=>sum+v.publicSelects,0), statusCodes: [...new Set(rows.map(v=>v.status))], rows };
+  }
+  const freshApi = await request('/api/products');
+  const privateCart = await request('/cart/');
+  const result={label,scenario,origin,coldSamplesPerPath:1,cold,warm,freshApi,privateCart};
+  fs.writeFileSync(outputFile,JSON.stringify(result,null,2));
+  process.stdout.write(JSON.stringify({label,scenario,warm:Object.fromEntries(Object.entries(warm).map(([p,v])=>[p,{samples:v.samples,p50TtfbMs:v.p50TtfbMs,p95TtfbMs:v.p95TtfbMs,queryCount:v.queryCount,publicSelects:v.publicSelects}])),freshApiQueries:freshApi.queryCount})+'\n');
+})().catch(error=>{ process.stderr.write(String(error)+'\n');process.exitCode=1; });

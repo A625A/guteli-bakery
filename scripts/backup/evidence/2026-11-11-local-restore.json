@@ -1,0 +1,22 @@
+{
+  "result": "PASS",
+  "scope": "Native PostgreSQL 17 plus synthetic independent Blobs adapter; no Netlify connection",
+  "testedAt": "2026-11-11T16:27:11.020Z",
+  "milliseconds": 390,
+  "tables": 25,
+  "migrations": 18,
+  "rows": 27,
+  "images": 1,
+  "checks": [
+    "dump restored with pg_restore",
+    "all table data fingerprints equal",
+    "migration history equal",
+    "application account and MFA bytes preserved",
+    "pending outbox preserved without executing workers",
+    "image keys metadata and bytes equal",
+    "source unchanged",
+    "nonempty target rejected",
+    "tampered ciphertext rejected"
+  ],
+  "archiveSha256": "80537ecda90cf476358257d8460f088f18eeabea531290b85acb9b4e8a27a5e2"
+}

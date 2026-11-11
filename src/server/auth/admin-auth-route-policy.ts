@@ -129,7 +129,12 @@ export function getAdminAuthSessionState(
       return MFA_ENROLLMENT;
     case 'MFA_REQUIRED':
       return MFA_REQUIRED;
-    case 'ALLOWED':
-      return stored.mfaVerifiedAt === null ? MFA_REQUIRED : MFA_VERIFIED;
+    case 'ALLOWED': {
+      if (stored.mfaVerifiedAt === null) return MFA_REQUIRED;
+      const age = now.getTime() - stored.mfaVerifiedAt.getTime();
+      return Number.isFinite(age) && age >= 0 && age < 8 * 60 * 60 * 1_000
+        ? MFA_VERIFIED
+        : MFA_REQUIRED;
+    }
   }
 }

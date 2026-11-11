@@ -162,9 +162,9 @@ test('verified admins receive the operational shell without storefront chrome', 
   await page.unroute(refreshRequest);
 
   const ordersResponse = await page.goto('/admin/orders');
-  expect(ordersResponse?.headers()['cache-control']).toBe(
-    'no-cache, must-revalidate',
-  );
+  // Next 16.4 development responses override document Cache-Control to no-store.
+  // The production privacy suite checks the deployed-mode headers separately.
+  expect(ordersResponse?.headers()['cache-control']).toBe('no-store');
   expect(ordersResponse?.headers()['x-robots-tag']).toBe('noindex, nofollow');
   expect(ordersResponse?.headers()['referrer-policy']).toBe('no-referrer');
   await expect(page.getByRole('heading', { name: 'Pedidos' })).toBeVisible();

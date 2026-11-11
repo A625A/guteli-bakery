@@ -1,0 +1,50 @@
+{
+  "date": "2026-11-11",
+  "independentReview": true,
+  "scope": [
+    "public catalog cache and invalidation",
+    "least-privilege runtime guards and credentials",
+    "encrypted backup and restore"
+  ],
+  "findingsFixed": [
+    {
+      "issue": "Remote backup transport could omit or downgrade TLS",
+      "fix": "Require verify-full before either PostgreSQL client opens a remote connection; reject overrides",
+      "tests": "RED then 14 backup tests passed"
+    },
+    {
+      "issue": "Product PATCH cleared image metadata in the editor despite stored photo",
+      "fix": "Read existing active image metadata in the same catalog transaction",
+      "tests": "RED HTTP PATCH regression, then all 12 catalog integration tests passed"
+    }
+  ],
+  "parentBrowserFindings": [
+    {
+      "issue": "Route loading fallback hid the initial catalog without JavaScript",
+      "fix": "Remove route Suspense loading; use link-scoped pending feedback preserving HTML"
+    },
+    {
+      "issue": "Development cache-header assertion expected older Next value",
+      "fix": "Assert current Next16.4 no-store, preserve separate production privacy suite"
+    },
+    {
+      "issue": "Empty role=status nodes made menu status locators ambiguous",
+      "fix": "Use polite live regions for navigation pending feedback without extra status roles"
+    },
+    {
+      "issue": "Temporary browser config ran administrative fixture mutations before menu counts",
+      "fix": "Match repository project dependency order: storefront then admin"
+    },
+    {
+      "issue": "Playwright response.finished remained pending on a canceled RSC after HTTP200 and committed UI",
+      "proof": "Bounded15s diagnostic; trace response._failureText net::ERR_ABORTED, bodySize-1, canceled after33.688ms; server-rendered product version already refreshed",
+      "fix": "Keep mutation/RSC status checks, assert saved version in server-only heading and server-rendered row/photo state instead of unbounded transport completion"
+    }
+  ],
+  "credentialsOrProductionSettingsChanged": false,
+  "finalIndependentReview": {
+    "pendingNavigation": "useLinkStatus correctly scoped inside links; no actionable regression",
+    "browserCompletionAssertions": "Mutation checks retained; server-rendered rows/photos/exact returned versions replace proven hanging transport wait",
+    "unresolvedFindings": 0
+  }
+}

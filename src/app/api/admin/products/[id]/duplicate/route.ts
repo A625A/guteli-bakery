@@ -1,3 +1,4 @@
+import { invalidatePublicCatalog } from '@/server/products/public-catalog-cache';
 import { readBoundedJson } from '@/server/http/read-bounded-json';
 import { z } from 'zod';
 
@@ -40,6 +41,7 @@ export async function POST(
       request.headers,
       requestId,
     );
+    invalidatePublicCatalog();
     return Response.json(result, {
       status: 201,
       headers: privateAdminCatalogHeaders(requestId),

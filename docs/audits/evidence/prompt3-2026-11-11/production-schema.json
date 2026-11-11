@@ -1,0 +1,88 @@
+{
+  "inspectedAt": "2026-11-11",
+  "projectId": "late-mouse-14034564",
+  "branchId": "br-ancient-frog-bc5lavdb",
+  "readOnly": true,
+  "result": [
+    {
+      "audit": {
+        "migration_count": 17,
+        "journal": [
+          {
+            "hash": "3bc6542854185f42f5cea837a3b249e35e88c79fc1f4631e89eadaa40ad0a0c3",
+            "created_at": 1787962551964
+          },
+          {
+            "hash": "6a048799cf50ba66d9318d907c93ec15069af2bd96b673af5f16749a1258f62f",
+            "created_at": 1788035517887
+          },
+          {
+            "hash": "e814b9f4b62d40d4678161ca83365642ff04ee43ebf4d9e8048f966badc8c2c8",
+            "created_at": 1788036103632
+          },
+          {
+            "hash": "db46e1eb3025fcbab30bd5c3e59895e88b960562971aa1eaa43c7199ef779cfd",
+            "created_at": 1788189748880
+          },
+          {
+            "hash": "e38149f9cf7d0182e18606b2d8237d8940ed609f38b5349effb497cf11e0ac71",
+            "created_at": 1788223340938
+          },
+          {
+            "hash": "2fee61ea115c3d853e1433c82e40e93b670698ba99113c97ce6a9cc2c82e4c7c",
+            "created_at": 1788644553226
+          },
+          {
+            "hash": "36f150a870b9d0151ada1b8b84f13c659270aff624b10cedcc495306a083ea72",
+            "created_at": 1788719615007
+          },
+          {
+            "hash": "bd78ed3857c4c84f4af854b323f0264cfbbd566fe06c7737bd35c9fec13907dd",
+            "created_at": 1789101833836
+          },
+          {
+            "hash": "71984fa8c5c4aabac5dab3e7d0ba724418a024142a5ee0b83601aabc9b2bfee6",
+            "created_at": 1789185453093
+          },
+          {
+            "hash": "43a75ebcdc347d20bb944e41807c30994e1308baaa92c97dfadd9fa56bd3d609",
+            "created_at": 1791499205849
+          },
+          {
+            "hash": "c5d1242f9a0bcf75ce952b4a023e0d1ddfce666610976021bff4a56a14002686",
+            "created_at": 1791499825534
+          },
+          {
+            "hash": "59d0290a9f6d5d65ea43a8037f0239962c1e733f04860b13a73b9b29a2a251db",
+            "created_at": 1791500424121
+          },
+          {
+            "hash": "6b822e88e8a1f91f2ef5ff0761d96d635ec585403e96fa0537f086f6f24aec9e",
+            "created_at": 1791933514906
+          },
+          {
+            "hash": "a53728fa68494c972324bcae45eae584b6480f133c5f90c2e0018b5423a02605",
+            "created_at": 1791946593996
+          },
+          {
+            "hash": "a2f71b43125d9005f132d00eb6e7ed1f551a0894f276f167436c730bdc2cf5d8",
+            "created_at": 1792001303894
+          },
+          {
+            "hash": "aa44a8afd15175c07ff9276a8ec3b6978a14101561429e110832bcac0e9a1114",
+            "created_at": 1792049065911
+          },
+          {
+            "hash": "37e778a38fa6f87f94f8dafb0342e1ac4e8d2a88c1faae9c078046a7e768e528",
+            "created_at": 1793027438481
+          }
+        ],
+        "product_count": 0,
+        "payment_events_table": null,
+        "application_table_count": 23
+      }
+    }
+  ],
+  "all17LocalHashesAndTimestampsMatch": true,
+  "newerMigrations": ["0017_fixed_zeigeist"]
+}

@@ -1,0 +1,7 @@
+{
+  "mutationStatus": 200,
+  "beforeContainsNewPrice": false,
+  "nextServerRenderContainsNewPrice": true,
+  "freshApiPrice": 777,
+  "privateMutationCacheControl": "private, no-store"
+}

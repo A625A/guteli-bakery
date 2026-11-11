@@ -186,7 +186,7 @@ async function rejectIfThrottled(ctx: GenericEndpointContext) {
   // endpoint budget stops spraying many accounts from the same address.
   const accountBudget = await authRateLimitStorage.consume(
     `password-account:${attempt.email}`,
-    { window: 15 * 60, max: 20 },
+    { window: 60, max: 20 },
   );
   if (!accountBudget.allowed) {
     throw new APIError(

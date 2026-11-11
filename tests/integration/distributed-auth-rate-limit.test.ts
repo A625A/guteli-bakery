@@ -139,4 +139,27 @@ describe('distributed authentication throttles', () => {
     );
     expect(rows.rows).toEqual([{ subject: 'active-synthetic-subject' }]);
   });
+
+  it('does not prolong a blocked budget and allows requests after its short window expires', async () => {
+    const storage = auth.options.rateLimit.customStorage;
+    expect(
+      await storage.consume('synthetic-cooldown', { window: 60, max: 1 }),
+    ).toMatchObject({ allowed: true });
+    const before = await pool.query(
+      "SELECT updated_at FROM rate_limit_buckets WHERE policy = 'ADMIN_AUTH_ENDPOINT'",
+    );
+    expect(
+      await storage.consume('synthetic-cooldown', { window: 60, max: 1 }),
+    ).toMatchObject({ allowed: false });
+    const after = await pool.query(
+      "SELECT updated_at FROM rate_limit_buckets WHERE policy = 'ADMIN_AUTH_ENDPOINT'",
+    );
+    expect(after.rows).toEqual(before.rows);
+    await pool.query(
+      "UPDATE rate_limit_buckets SET updated_at = now() - interval '61 seconds' WHERE policy = 'ADMIN_AUTH_ENDPOINT'",
+    );
+    expect(
+      await storage.consume('synthetic-cooldown', { window: 60, max: 1 }),
+    ).toMatchObject({ allowed: true });
+  });
 });

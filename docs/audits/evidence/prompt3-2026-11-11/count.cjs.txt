@@ -1,0 +1,16 @@
+const { createRequire } = require('node:module');
+const fs = require('node:fs');
+const localRequire = createRequire(require('node:path').join(process.cwd(),'package.json'));
+const { Client } = localRequire('pg');
+const original = Client.prototype.query;
+Client.prototype.query = function (...args) {
+  const text = typeof args[0] === 'string' ? args[0] : args[0]?.text ?? '';
+  let kind = null;
+  if (/\bfrom\s+"products"/i.test(text) && /join\s+"categories"/i.test(text)) kind = 'public_products';
+  else if (/\bfrom\s+"promotions"/i.test(text)) kind = 'public_promotions';
+  else if (/pg_advisory_xact_lock_shared/i.test(text)) kind = 'catalog_read_lock';
+  else if (/^begin$/i.test(text.trim())) kind = 'begin';
+  else if (/^commit$/i.test(text.trim())) kind = 'commit';
+  if (kind && process.env.PERF_QUERY_FILE) fs.appendFileSync(process.env.PERF_QUERY_FILE,kind+'\n');
+  return original.apply(this,args);
+};

@@ -110,4 +110,41 @@ describe('admin auth route policy', () => {
       }),
     ).toBe('MFA_ENROLLMENT_REQUIRED');
   });
+
+  it.each([
+    [
+      'one millisecond before eight hours',
+      new Date('2026-11-10T04:00:00.001Z'),
+      'MFA_VERIFIED',
+    ],
+    [
+      'exactly eight hours',
+      new Date('2026-11-10T04:00:00.000Z'),
+      'MFA_REQUIRED',
+    ],
+    [
+      'more than eight hours',
+      new Date('2026-11-10T03:59:59.999Z'),
+      'MFA_REQUIRED',
+    ],
+    ['future timestamp', new Date('2026-11-10T12:00:00.001Z'), 'MFA_REQUIRED'],
+    ['invalid timestamp', new Date(Number.NaN), 'MFA_REQUIRED'],
+  ] as const)(
+    'enforces the absolute MFA lifetime for %s',
+    (_label, mfaVerifiedAt, expected) => {
+      expect(
+        getAdminAuthSessionState(
+          {
+            active: true,
+            mustChangePassword: false,
+            role: 'OWNER',
+            setupCredentialExpiresAt: null,
+            twoFactorEnabled: true,
+            mfaVerifiedAt,
+          },
+          new Date('2026-11-10T12:00:00.000Z'),
+        ),
+      ).toBe(expected);
+    },
+  );
 });

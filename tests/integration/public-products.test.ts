@@ -48,6 +48,20 @@ describe('public product repository', () => {
     await rm(uploadsRoot, { recursive: true, force: true });
   });
 
+  it('treats SQL metacharacters in a public slug as data and preserves the catalog', async () => {
+    const before = await db.select({ id: products.id }).from(products);
+    for (const slug of [
+      "' OR 1=1 --",
+      "'; DROP TABLE products; --",
+      '__proto__',
+    ]) {
+      await expect(
+        findPublicProductBySlug(slug, db, new LocalObjectStorage(uploadsRoot)),
+      ).resolves.toBeNull();
+    }
+    expect(await db.select({ id: products.id }).from(products)).toEqual(before);
+  });
+
   it('returns only active products in active categories, in deterministic order', async () => {
     const [hiddenCategory] = await db
       .insert(categories)

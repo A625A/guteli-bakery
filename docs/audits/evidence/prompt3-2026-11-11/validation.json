@@ -1,0 +1,219 @@
+{
+  "date": "2026-11-11",
+  "timezone": "America/Guatemala",
+  "baseCommit": "2f3946ca9289aba6f92e9c301a119fddbeda8435",
+  "localBranch": "main-prompt3-preparacion-20261111",
+  "pushed": false,
+  "productionChanged": false,
+  "node": "23.9.0",
+  "versions": {
+    "next": "16.4.2",
+    "betterAuth": "1.7.18",
+    "postgres": "17"
+  },
+  "results": {
+    "unit": {
+      "passed": 472,
+      "failed": 0,
+      "files": 71,
+      "maxWorkers": 2
+    },
+    "postgresIntegration": {
+      "passed": 279,
+      "failed": 0,
+      "files": 37,
+      "disposableLocalOnly": true,
+      "runtimeRoleTestsEnabled": true
+    },
+    "neonIsolatedRuntime": {
+      "passed": 1,
+      "failed": 0,
+      "branch": "br-calm-mud-bcf5zuc8",
+      "database": "guteli_runtime_repeat_test",
+      "productionMigration": false
+    },
+    "browserRelevantSelection": {
+      "uniquePassed": 49,
+      "unresolvedFailures": 0,
+      "broadRunPassed": 46,
+      "broadRunFailedCatalogCompletionAssertion": 1,
+      "subsequentCatalogPass": 1,
+      "separateDemoPass": 1,
+      "productionPrivacyPass": 1,
+      "fullRepositoryBrowserSuite": false,
+      "files": [
+        "admin-auth",
+        "admin-users",
+        "admin-catalog",
+        "admin-orders",
+        "admin-shell",
+        "checkout-summary",
+        "manual-payment",
+        "menu",
+        "delivery-map",
+        "health",
+        "privacy/headers"
+      ],
+      "resolution": "Runtime code unchanged after broad run; trace proved canceled RSC left Playwright.finished pending. Targeted complete catalog scenario passed with exact server-version/rendered-row assertions and all original mutation/photo checks."
+    },
+    "productionBuild": {
+      "passed": true,
+      "source": "final Next build plus standalone production privacy test"
+    },
+    "typecheck": {
+      "passed": true
+    },
+    "eslint": {
+      "passed": true,
+      "warnings": 0
+    },
+    "clientSecrets": {
+      "filesChecked": 35,
+      "privateCanaryMatches": 0,
+      "actualPrivateProductionValuesAccessed": false
+    },
+    "npmAudit": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "netlifyPreflight": {
+      "passed": true,
+      "configuration": "synthetic Netlify pooled URL and random non-placeholder secrets; same observed safe flags",
+      "actualHiddenProductionValuesValidated": false
+    },
+    "backupRestore": {
+      "passed": true,
+      "postgresTables": 25,
+      "migrations": 18,
+      "rows": 27,
+      "images": 1,
+      "sourceUnchanged": true,
+      "remoteBlobTransportTested": false
+    },
+    "performance": {
+      "matchedBuildVariables": true,
+      "seededSamplesPerPath": 20,
+      "emptySamplesPerPath": 5,
+      "seededWarmSqlBefore": 100,
+      "seededWarmSqlAfter": 0,
+      "freshApiSql": 5,
+      "instrumentedLocalOnly": true
+    }
+  },
+  "intermediateFailures": {
+    "browserFirstSelection": "40 passed, 6 failed, 1 demo skipped, 1 serial did not run. Found no-JavaScript fallback regression, outdated dev header assertion, photo DTO defect, fixture-order contamination. Added then corrected empty navigation status role ambiguity.",
+    "browserLater": "46 passed with only canceled-RSC completion wait failing; isolated corrected scenario passed. No runtime change after broad run.",
+    "neon": "Provider rejects prehashed verifier and reset of PASSWORD NULL. TLS diagnostic incorrectly measured internal pooler hop. Fixed credential flow and client socket check; complete repeat in a new empty database passed.",
+    "lintEvidenceArchive": "Captured CJS measurement programs initially matched require-import lint rule; archived exact programs as evidence text without changing lint policy."
+  },
+  "logs": {
+    "unit": {
+      "path": "/private/tmp/guteli-prompt3-unit-final.log",
+      "sha256": "67d05183d9c909e238cb3ba0127ed3afe2db15ccd5f333bf5f41b39cb964117b"
+    },
+    "integration": {
+      "path": "/private/tmp/guteli-prompt3-integration-final.log",
+      "sha256": "9e09664b1e623684789dd8c975865b3baad9baf6df6c4944af418ec32b101860"
+    },
+    "browserBroad": {
+      "path": "/private/tmp/guteli-prompt3-browser-verified.log",
+      "sha256": "1cf1625ffa49b9c0cf2c00d11d4265b629cfbe5cb5dceb91aa1df0a56ce18754"
+    },
+    "browserCatalog": {
+      "path": "/private/tmp/guteli-prompt3-catalog-verified.log",
+      "sha256": "63a634d789e74726579c0535b9ce3f5ebed18ab0d8301be3acd8a3432887d590"
+    },
+    "browserDemo": {
+      "path": "/private/tmp/guteli-prompt3-demo-final.log",
+      "sha256": "3b721077de8778c1d5224e0c393bd5dbe5f30fe5a1dd80009928d42def430551"
+    },
+    "privacyBuild": {
+      "path": "/private/tmp/guteli-prompt3-privacy-final.log",
+      "sha256": "57daddfa87b6428971625f7068d54aed0eac40c812b127117832ab42d1d79693"
+    },
+    "typecheck": {
+      "path": "/private/tmp/guteli-prompt3-typecheck-final.log",
+      "sha256": "cbd6f59f41431e9049dc733a71a0ba59fe0d92cc423d1127e64101d7056825d7"
+    },
+    "lint": {
+      "path": "/private/tmp/guteli-prompt3-lint-final.log",
+      "sha256": "4718a43b1fac0f443deb6e6349f1d75d789bc3cc7040f0a5220d773a31b7081f"
+    },
+    "clientSecrets": {
+      "path": "/private/tmp/guteli-prompt3-client-secrets-final.log",
+      "sha256": "11c4390ad0cc3cc3b681cf52163948faee095992592d8f4bd45ddef1f64549c2"
+    },
+    "performance": {
+      "path": "/private/tmp/guteli-prompt3-performance-final.log",
+      "sha256": "8dc809bcfec1d8f76ce9f63fd60c0d6cc7cadae665caa02fa64dc8c520117ca4"
+    }
+  },
+  "testedSourceSha256": {
+    "scripts/backup/cli.ts": "98d837da435f6e7948a0359e2aace1897b38b2e487d5d303638f60b976fbd75b",
+    "scripts/backup/core.ts": "5df5446f7cf8d51c9ae48c7423fe61d892dd207c838a0e06a8539baad5cb7902",
+    "scripts/backup/drill.ts": "967bd44d1a3fc7df467a90284b589d525b5162b24d0be6936503958420c336b7",
+    "scripts/backup/netlify.ts": "9244a26fa4974f4375ba36f2981836df9ad2533f5a38b21e440b63dcfd549757",
+    "scripts/backup/postgres.ts": "414c228a02441f147b55447681a3552a3deeec08d7c3f341cc8a93d64c795e92",
+    "scripts/check-client-secrets.mjs": "ec2b72fb1b611a349a68f0d14e0f016344550b0be209ec0134e8448e9217de7a",
+    "scripts/database/provision-runtime-role.ts": "b3abc0a3a9f40cf94f6952579caee2edca67aa9d7ab89be2ece4e1db10a9cf70",
+    "scripts/database/runtime-role-credential.ts": "3767836df547f67bd1e45da7fc7243762a6b233d5c9cf72d27c9b7618549339f",
+    "scripts/database/runtime-role-smoke.ts": "0e5e0ad9a865286c83e8434a92816b04a6cea5c872ef3c9ee5945b632f7f4ca5",
+    "scripts/database/runtime-role.ts": "88be931222b9a786b33f7972b59b3d7237d619ca8a05534bc44e32730c651ba9",
+    "scripts/database/test-neon-runtime-role.ts": "dec77b1b59b2907cb87eae8d12e2227a581ce22fe6dfe5797682430c22a06614",
+    "src/app/api/admin/categories/[id]/route.ts": "26d079e11930f27ae65b7a9411e7027868625f372f8eb3b424a073b6f4bf4edc",
+    "src/app/api/admin/categories/route.ts": "a78fd69f78e7832d4692dfacd4b555ef5fd897956bdd37d74bae27a1013b7dab",
+    "src/app/api/admin/products/[id]/duplicate/route.ts": "c4eddeedbcdb6c6194a1ec734c063ed3eeeedccc05c2911586c27d868f762f06",
+    "src/app/api/admin/products/[id]/route.ts": "9a68a37a3f4c2fda37efa1c9f816d2cbf07adb28f5e82bebe7ad59f74b647199",
+    "src/app/api/admin/products/route.ts": "fc23bf085cea6e6182ca8ecbc8eecd436ecd9468b0692b55b504e278a4f0ce9a",
+    "src/app/api/admin/promotions/[id]/route.ts": "faee0008b5734f1a6de4f411db3723e2b6a1d87b23c30df0e6ae583e0baaf073",
+    "src/app/api/admin/promotions/route.ts": "5f75bc360028bbb858c784b75acd9d5660da647953ed12f51b88efad5cd78e54",
+    "src/app/api/admin/uploads/route.ts": "d262293f54b6ad4443d510d2aa34ca4c2dc1c4f23928ce7d20deb41005d80b06",
+    "src/app/api/orders/route.ts": "35249596e05a452f9dc8ef27ac8cb5720eccd8e8d518fd72ffd458abf3c8e066",
+    "src/app/globals.css": "8aced5d867d40b5b4317866b69e0e0985c3712c8eab899fbdd78a8b08ba2782e",
+    "src/components/shared/SiteHeader.tsx": "81adda22fb281e18020097c564111de8b72a0bfb740112c3dd96765a509f3c96",
+    "src/server/auth/admin-auth-route-policy.ts": "39286b81fba28d7585513e8069c976bbe2095ff6d9518ffae44981f226e020d3",
+    "src/server/auth/admin-users.ts": "0234c4605659e5ed4a36c01ddc23ff4aeb57c322a14582af82400ce8ec038256",
+    "src/server/auth/credential-revocation.ts": "40554d1dd7f08a2689fe9e546df1723f4d3cba2205b8fe308447367261fdf0c9",
+    "src/server/auth/login-protection.ts": "03bab6fe32a33bc7d1aa1696e065d8f44bb46c8c8572d60bb67bb06added1185",
+    "src/server/observability/safe-log.ts": "f7445214ce021714c0f27a14f46fd8ed9262c13846d5670b5706fc4401b77900",
+    "src/server/products/admin-products.ts": "9b5004c8885780c7f8bddc13d82f194498ba1d0b505a66c52c6dc9d2db6545af",
+    "src/server/products/list-public-products.ts": "c1caeac93fb1ef39b216d8b54dad95c7d33ab87e743768585dad26586fa1544c",
+    "src/server/products/public-catalog-cache.ts": "19f90592a46fd06399d9a6142f62d53fcd75a4a527b5724cbd9dbb833e6c144e",
+    "tests/browser/admin-catalog.spec.ts": "f53c917ca39106632a06207a60842be0c69ebae29ed68510201cbd1ccd94f483",
+    "tests/browser/admin-shell.spec.ts": "fd5c6b5bc5c6e2d74f85ecad8930f01f9b820b514f0674167b52156df30c26b4",
+    "tests/external/neon-runtime-role.test.ts": "3028c5f837b84a4b19b96612ad8e71f3a0542142787dc34d2092f566b54d1335",
+    "tests/integration/admin-catalog.test.ts": "77cdc9ed34220c1d6c487eb671ee82a85f523ba0739cb9270b81c9fec1a0fdbd",
+    "tests/integration/credential-revocation.test.ts": "63ddcd5c3aa6a9254798fc0169df2344e20c3f15019c2a9a765ed3b321af656b",
+    "tests/integration/distributed-auth-rate-limit.test.ts": "bacf2855d2a76998c3d70875314089a14dc27af687c29b1b9f80cb7e5fdba772",
+    "tests/integration/prompt4-auth-security.test.ts": "0b280bb683be8ac5296e7079c35978880403c3ffdd3e47fb0f4552e0e799531f",
+    "tests/integration/public-catalog-cache.test.ts": "fd7b0ea8507e6b9376784f4457195baca151e5babec52daa9afb856eecca5af3",
+    "tests/integration/public-products.test.ts": "68b33d2747efe33bea8617eb6b56143b97fb75334006e5c4827f1d4847f7fbca",
+    "tests/integration/runtime-database-role.test.ts": "172a13d6df895a5a0a16dba7b324276538655ca4de5e0cdef6a3bc9ab8d8505c",
+    "tests/integration/runtime-role-smoke-harness.test.ts": "48938f47dbf6236c193a746f6113787225563d9cdd0dbd637e7189c5e76bda49",
+    "tests/unit/admin-auth-route-policy.test.ts": "fca6fa7603c645162ce3ed6ef5ab4492d4862b642cad2b6376649f805bfcf3cb",
+    "tests/unit/backup-postgres.test.ts": "6865041f9baec83150bfb31008ea3d453d5bea78ae6dd3d3302b25c28b4e51a6",
+    "tests/unit/backup.test.ts": "16628984f09dd6246914237030e81243b7670f182cc1afe5c5ec31c3fc1d27bb",
+    "tests/unit/client-secret-check.test.ts": "0bb19f4135acdfa1be10e37cc13da14150116ac9a93a489e00794505ebe59fe4",
+    "tests/unit/neon-role-credential.test.ts": "fb9a3ff0288f91b1ac9e883f0073a172dacd28449f933f7c60ed4d51932ba18f",
+    "tests/unit/public-catalog-cache.test.ts": "4f0508fdf1ba26dfcb743d131dab6d51f231bfb8605b71834b2d46b131aaa400",
+    "tests/unit/runtime-database-role.test.ts": "7a78e93489dbd880decd64e347bb402303d9150e8eecc78e51c91e538534f6bf",
+    "tests/unit/security-rendering.test.tsx": "a9699d5daf9e1a9f614351fec41d2fcaded6f362a1ad7fb77fb63e9f3345ee33"
+  },
+  "preservation": {
+    "initialLocalFilesBackedUp": 38,
+    "unrelatedFilesVerifiedUnchanged": 22,
+    "unrelatedArtifactsStaged": false
+  },
+  "limits": [
+    "Production headers/cookies/MFA of the new release await authorized deploy and private owner login",
+    "Preview secret/resource independence not verified; untrusted forks require approval",
+    "Real Netlify Blob transport, off-provider custody and production recovery not tested",
+    "Resend real domain/key/recipient/test and scheduled deployment pending",
+    "Local Node23 differs from repository Netlify Node22 override and current UI Node24",
+    "No deployment, push, production migration, commercial activation or real sends"
+  ]
+}

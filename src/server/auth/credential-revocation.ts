@@ -3,7 +3,7 @@ import 'server-only';
 import { createHash, randomUUID } from 'node:crypto';
 
 import type { GenericEndpointContext } from '@better-auth/core';
-import { and, eq, inArray, like, ne, or } from 'drizzle-orm';
+import { and, eq, gt, inArray, like, ne, or } from 'drizzle-orm';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import type { BetterAuthPlugin } from 'better-auth';
 import { deleteSessionCookie, expireCookie } from 'better-auth/cookies';
@@ -22,10 +22,17 @@ type RequestState = {
   credential?: CredentialVersion;
   challenge?: string;
   userId?: string;
+  sourceSessionId?: string;
+  sourceKey?: string;
 };
 
 const EPOCH_PREFIX = 'guteli:credential-epoch:';
 const CHALLENGE_PREFIX = 'guteli:challenge-version:';
+const SOURCE_PREFIX = 'guteli:enrollment-source:';
+
+function sourceKey(token: string) {
+  return `${SOURCE_PREFIX}${createHash('sha256').update(token).digest('hex')}`;
+}
 const MFA_PATHS = new Set([
   '/two-factor/verify-totp',
   '/two-factor/verify-backup-code',
@@ -102,14 +109,35 @@ function sameVersion(left: CredentialVersion, right: CredentialVersion) {
   );
 }
 
-async function storedChallenge(transaction: Transaction, identifier: string) {
+async function storedVersion(transaction: Transaction, identifier: string) {
   const [stored] = await transaction
     .select({ value: verification.value, expiresAt: verification.expiresAt })
     .from(verification)
-    .where(eq(verification.identifier, `${CHALLENGE_PREFIX}${identifier}`))
+    .where(eq(verification.identifier, identifier))
     .limit(1);
   if (!stored || stored.expiresAt.getTime() <= Date.now()) return null;
   return parseVersion(stored.value);
+}
+
+async function storedChallenge(transaction: Transaction, identifier: string) {
+  return storedVersion(transaction, `${CHALLENGE_PREFIX}${identifier}`);
+}
+
+async function invalidateSource(transaction: Transaction, identifier: string) {
+  const marker = await storedVersion(transaction, identifier);
+  if (marker?.completedSessionId) {
+    await transaction
+      .delete(session)
+      .where(
+        and(
+          eq(session.id, marker.completedSessionId),
+          eq(session.userId, marker.userId),
+        ),
+      );
+  }
+  await transaction
+    .delete(verification)
+    .where(eq(verification.identifier, identifier));
 }
 
 async function deleteChallenge(transaction: Transaction, identifier: string) {
@@ -128,6 +156,7 @@ async function revokeCredentials(
   transaction: Transaction,
   userId: string,
   keepSessionId?: string,
+  keepSourceKey?: string,
 ) {
   // All issuance/completion/revocation finalizers hold the same user row lock.
   await transaction
@@ -154,8 +183,12 @@ async function revokeCredentials(
         like(verification.identifier, '2fa-%'),
       ),
       and(
-        like(verification.identifier, `${CHALLENGE_PREFIX}%`),
+        or(
+          like(verification.identifier, `${CHALLENGE_PREFIX}%`),
+          like(verification.identifier, `${SOURCE_PREFIX}%`),
+        ),
         like(verification.value, `${userId}|%`),
+        ...(keepSourceKey ? [ne(verification.identifier, keepSourceKey)] : []),
       ),
       ...(pending.length
         ? [
@@ -175,6 +208,14 @@ async function revokeCredentials(
         ...(keepSessionId ? [ne(session.id, keepSessionId)] : []),
       ),
     );
+}
+
+/** Revoke within a caller's transaction after it locks the target user FOR UPDATE. */
+export async function revokeAdminUserCredentials(
+  transaction: Transaction,
+  userId: string,
+) {
+  await revokeCredentials(transaction, userId);
 }
 
 function expireChallengeCookies(ctx: GenericEndpointContext) {
@@ -212,6 +253,32 @@ export function credentialRevocationPlugin(): BetterAuthPlugin {
   const requests = new WeakMap<Request, RequestState>();
   return {
     id: 'guteli-credential-revocation',
+    init: () => ({
+      options: {
+        databaseHooks: {
+          session: {
+            delete: {
+              after: async (deleted, ctx) => {
+                const state = ctx?.request
+                  ? requests.get(ctx.request)
+                  : undefined;
+                // Better Auth itself retires this origin only after creating its replacement.
+                if (
+                  ctx?.path &&
+                  MFA_PATHS.has(ctx.path) &&
+                  state?.sourceSessionId === deleted.id
+                )
+                  return;
+                await db.transaction(async (transaction) => {
+                  await lockUser(transaction, deleted.userId);
+                  await invalidateSource(transaction, sourceKey(deleted.token));
+                });
+              },
+            },
+          },
+        },
+      },
+    }),
     hooks: {
       before: [
         {
@@ -249,6 +316,50 @@ export function credentialRevocationPlugin(): BetterAuthPlugin {
               ? await ctx.context.internalAdapter.findSession(token)
               : null;
             state.userId = current?.user.id;
+            if (token) state.sourceKey = sourceKey(token);
+            if (MFA_PATHS.has(ctx.path ?? '') && current) {
+              state.sourceSessionId = current.session.id;
+              state.credential = await db.transaction(async (transaction) => {
+                await lockUser(transaction, current.user.id);
+                const [origin] = await transaction
+                  .select({ id: session.id })
+                  .from(session)
+                  .where(
+                    and(
+                      eq(session.id, current.session.id),
+                      eq(session.userId, current.user.id),
+                      gt(session.expiresAt, new Date()),
+                    ),
+                  )
+                  .limit(1);
+                if (!origin || !state.sourceKey) throw invalidCredentials();
+                const captured = await credentialVersion(
+                  transaction,
+                  current.user.id,
+                );
+                await transaction
+                  .delete(verification)
+                  .where(eq(verification.identifier, state.sourceKey));
+                await transaction.insert(verification).values({
+                  identifier: state.sourceKey,
+                  value: serializeVersion(captured),
+                  expiresAt: new Date(
+                    Math.min(
+                      current.session.expiresAt.getTime(),
+                      Date.now() + 10 * 60 * 1000,
+                    ),
+                  ),
+                });
+                return captured;
+              });
+              return;
+            }
+            if (ctx.path === '/sign-out' && state.sourceKey && !state.userId) {
+              const marker = await db.transaction((transaction) =>
+                storedVersion(transaction, state.sourceKey!),
+              );
+              state.userId = marker?.userId;
+            }
             if (ctx.path === '/change-password') {
               return {
                 context: { body: { ...ctx.body, revokeOtherSessions: true } },
@@ -338,7 +449,7 @@ export function credentialRevocationPlugin(): BetterAuthPlugin {
             } else if (
               MFA_PATHS.has(ctx.path ?? '') &&
               ctx.context.newSession?.session &&
-              state.challenge
+              (state.challenge || state.sourceSessionId)
             ) {
               const created = ctx.context.newSession.session;
               const captured = state.credential;
@@ -346,10 +457,10 @@ export function credentialRevocationPlugin(): BetterAuthPlugin {
                 captured &&
                 (await db.transaction(async (transaction) => {
                   await lockUser(transaction, captured.userId);
-                  const marker = await storedChallenge(
-                    transaction,
-                    state.challenge!,
-                  );
+                  const markerKey = state.sourceSessionId
+                    ? state.sourceKey!
+                    : `${CHALLENGE_PREFIX}${state.challenge}`;
+                  const marker = await storedVersion(transaction, markerKey);
                   if (
                     !marker ||
                     !sameVersion(marker, captured) ||
@@ -359,20 +470,26 @@ export function credentialRevocationPlugin(): BetterAuthPlugin {
                     )
                   )
                     return false;
+                  // Completing enrollment revokes sibling pre-MFA origins as well.
+                  if (state.sourceSessionId)
+                    await revokeCredentials(
+                      transaction,
+                      captured.userId,
+                      created.id,
+                      markerKey,
+                    );
+                  const acceptedVersion = state.sourceSessionId
+                    ? await credentialVersion(transaction, captured.userId)
+                    : captured;
                   await transaction
                     .update(verification)
                     .set({
                       value: serializeVersion({
-                        ...captured,
+                        ...acceptedVersion,
                         completedSessionId: created.id,
                       }),
                     })
-                    .where(
-                      eq(
-                        verification.identifier,
-                        `${CHALLENGE_PREFIX}${state.challenge}`,
-                      ),
-                    );
+                    .where(eq(verification.identifier, markerKey));
                   return true;
                 }));
               if (!accepted) return rejectNewSession(ctx);
@@ -393,6 +510,11 @@ export function credentialRevocationPlugin(): BetterAuthPlugin {
               });
               expireChallengeCookies(ctx);
             } else if (ctx.path === '/sign-out' && returned?.success === true) {
+              if (state.sourceKey && state.userId)
+                await db.transaction(async (transaction) => {
+                  await lockUser(transaction, state.userId!);
+                  await invalidateSource(transaction, state.sourceKey!);
+                });
               if (state.challenge && state.credential)
                 await db.transaction(async (transaction) => {
                   await lockUser(transaction, state.credential!.userId);

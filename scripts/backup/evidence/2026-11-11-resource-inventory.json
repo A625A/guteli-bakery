@@ -1,0 +1,32 @@
+{
+  "scope": "Temporary parent-owned PostgreSQL test cluster only; no production resources",
+  "host": "127.0.0.1",
+  "port": 58987,
+  "databasesRetained": [
+    {
+      "name": "guteli_backup_source_prompt3",
+      "state": "migrated with partial synthetic fixture; account bind-type failure before restore"
+    },
+    { "name": "guteli_restore_prompt3", "state": "empty; never restored" },
+    {
+      "name": "guteli_backup_source_prompt3_r2",
+      "state": "migrated synthetic fixture; native connection configuration failure before restore"
+    },
+    { "name": "guteli_restore_prompt3_r2", "state": "empty; never restored" },
+    {
+      "name": "guteli_backup_source_prompt3_r3",
+      "state": "complete synthetic source; verified unchanged"
+    },
+    {
+      "name": "guteli_restore_prompt3_r3",
+      "state": "successful isolated restoration; repeated restore rejected"
+    }
+  ],
+  "temporaryDirectoriesRetained": [
+    "/private/tmp/guteli-backup-drill-20261111-prompt3",
+    "/private/tmp/guteli-backup-drill-20261111-prompt3-r1",
+    "/private/tmp/guteli-backup-drill-20261111-prompt3-r2",
+    "/private/tmp/guteli-backup-drill-20261111-prompt3-r3"
+  ],
+  "cleanup": "Listed drill databases, final archives, separate test keys and source fixtures were retained. Private operation staging and unit-test temporary directories were removed as designed. Parent may review the listed disposable resources for separate cleanup authorization."
+}

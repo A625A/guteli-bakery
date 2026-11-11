@@ -1,0 +1,312 @@
+{
+  "label": "after",
+  "scenario": "empty",
+  "origin": "http://127.0.0.1:3137",
+  "coldSamplesPerPath": 1,
+  "cold": {
+    "/": {
+      "status": 200,
+      "ttfbMs": 380.995625,
+      "totalMs": 385.036875,
+      "bytes": 26627,
+      "queryCount": 5,
+      "publicSelects": 2,
+      "queryKinds": [
+        "begin",
+        "catalog_read_lock",
+        "public_promotions",
+        "public_products",
+        "commit"
+      ],
+      "emptyMenu": true,
+      "syntheticProductVisible": false,
+      "headers": {
+        "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+        "cspNonce": true,
+        "cspUnsafeEval": false,
+        "frame": "DENY",
+        "nosniff": "nosniff",
+        "referrer": "strict-origin-when-cross-origin"
+      }
+    },
+    "/menu/": {
+      "status": 200,
+      "ttfbMs": 37.41254200000003,
+      "totalMs": 39.31816700000002,
+      "bytes": 22565,
+      "queryCount": 0,
+      "publicSelects": 0,
+      "queryKinds": [],
+      "emptyMenu": true,
+      "syntheticProductVisible": false,
+      "headers": {
+        "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+        "cspNonce": true,
+        "cspUnsafeEval": false,
+        "frame": "DENY",
+        "nosniff": "nosniff",
+        "referrer": "strict-origin-when-cross-origin"
+      }
+    }
+  },
+  "warm": {
+    "/": {
+      "samples": 5,
+      "p50TtfbMs": 10.241959000000008,
+      "p95TtfbMs": 11.523082999999986,
+      "p50TotalMs": 11.102417000000003,
+      "p95TotalMs": 12.596000000000004,
+      "queryCount": 0,
+      "publicSelects": 0,
+      "statusCodes": [200],
+      "rows": [
+        {
+          "status": 200,
+          "ttfbMs": 11.523082999999986,
+          "totalMs": 12.596000000000004,
+          "bytes": 26627,
+          "queryCount": 0,
+          "publicSelects": 0,
+          "queryKinds": [],
+          "emptyMenu": true,
+          "syntheticProductVisible": false,
+          "headers": {
+            "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+            "cspNonce": true,
+            "cspUnsafeEval": false,
+            "frame": "DENY",
+            "nosniff": "nosniff",
+            "referrer": "strict-origin-when-cross-origin"
+          }
+        },
+        {
+          "status": 200,
+          "ttfbMs": 10.241959000000008,
+          "totalMs": 11.102417000000003,
+          "bytes": 26627,
+          "queryCount": 0,
+          "publicSelects": 0,
+          "queryKinds": [],
+          "emptyMenu": true,
+          "syntheticProductVisible": false,
+          "headers": {
+            "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+            "cspNonce": true,
+            "cspUnsafeEval": false,
+            "frame": "DENY",
+            "nosniff": "nosniff",
+            "referrer": "strict-origin-when-cross-origin"
+          }
+        },
+        {
+          "status": 200,
+          "ttfbMs": 11.086584000000016,
+          "totalMs": 12.236042000000054,
+          "bytes": 26627,
+          "queryCount": 0,
+          "publicSelects": 0,
+          "queryKinds": [],
+          "emptyMenu": true,
+          "syntheticProductVisible": false,
+          "headers": {
+            "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+            "cspNonce": true,
+            "cspUnsafeEval": false,
+            "frame": "DENY",
+            "nosniff": "nosniff",
+            "referrer": "strict-origin-when-cross-origin"
+          }
+        },
+        {
+          "status": 200,
+          "ttfbMs": 9.611874999999998,
+          "totalMs": 10.671917000000008,
+          "bytes": 26627,
+          "queryCount": 0,
+          "publicSelects": 0,
+          "queryKinds": [],
+          "emptyMenu": true,
+          "syntheticProductVisible": false,
+          "headers": {
+            "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+            "cspNonce": true,
+            "cspUnsafeEval": false,
+            "frame": "DENY",
+            "nosniff": "nosniff",
+            "referrer": "strict-origin-when-cross-origin"
+          }
+        },
+        {
+          "status": 200,
+          "ttfbMs": 6.830957999999953,
+          "totalMs": 7.774040999999954,
+          "bytes": 26627,
+          "queryCount": 0,
+          "publicSelects": 0,
+          "queryKinds": [],
+          "emptyMenu": true,
+          "syntheticProductVisible": false,
+          "headers": {
+            "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+            "cspNonce": true,
+            "cspUnsafeEval": false,
+            "frame": "DENY",
+            "nosniff": "nosniff",
+            "referrer": "strict-origin-when-cross-origin"
+          }
+        }
+      ]
+    },
+    "/menu/": {
+      "samples": 5,
+      "p50TtfbMs": 9.809166000000005,
+      "p95TtfbMs": 20.988541000000055,
+      "p50TotalMs": 10.926625000000058,
+      "p95TotalMs": 22.690541000000053,
+      "queryCount": 0,
+      "publicSelects": 0,
+      "statusCodes": [200],
+      "rows": [
+        {
+          "status": 200,
+          "ttfbMs": 11.00079199999999,
+          "totalMs": 12.02924999999999,
+          "bytes": 22565,
+          "queryCount": 0,
+          "publicSelects": 0,
+          "queryKinds": [],
+          "emptyMenu": true,
+          "syntheticProductVisible": false,
+          "headers": {
+            "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+            "cspNonce": true,
+            "cspUnsafeEval": false,
+            "frame": "DENY",
+            "nosniff": "nosniff",
+            "referrer": "strict-origin-when-cross-origin"
+          }
+        },
+        {
+          "status": 200,
+          "ttfbMs": 20.988541000000055,
+          "totalMs": 22.690541000000053,
+          "bytes": 22565,
+          "queryCount": 0,
+          "publicSelects": 0,
+          "queryKinds": [],
+          "emptyMenu": true,
+          "syntheticProductVisible": false,
+          "headers": {
+            "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+            "cspNonce": true,
+            "cspUnsafeEval": false,
+            "frame": "DENY",
+            "nosniff": "nosniff",
+            "referrer": "strict-origin-when-cross-origin"
+          }
+        },
+        {
+          "status": 200,
+          "ttfbMs": 9.809166000000005,
+          "totalMs": 10.926625000000058,
+          "bytes": 22565,
+          "queryCount": 0,
+          "publicSelects": 0,
+          "queryKinds": [],
+          "emptyMenu": true,
+          "syntheticProductVisible": false,
+          "headers": {
+            "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+            "cspNonce": true,
+            "cspUnsafeEval": false,
+            "frame": "DENY",
+            "nosniff": "nosniff",
+            "referrer": "strict-origin-when-cross-origin"
+          }
+        },
+        {
+          "status": 200,
+          "ttfbMs": 6.51400000000001,
+          "totalMs": 7.18262500000003,
+          "bytes": 22565,
+          "queryCount": 0,
+          "publicSelects": 0,
+          "queryKinds": [],
+          "emptyMenu": true,
+          "syntheticProductVisible": false,
+          "headers": {
+            "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+            "cspNonce": true,
+            "cspUnsafeEval": false,
+            "frame": "DENY",
+            "nosniff": "nosniff",
+            "referrer": "strict-origin-when-cross-origin"
+          }
+        },
+        {
+          "status": 200,
+          "ttfbMs": 5.219124999999963,
+          "totalMs": 5.925417000000039,
+          "bytes": 22565,
+          "queryCount": 0,
+          "publicSelects": 0,
+          "queryKinds": [],
+          "emptyMenu": true,
+          "syntheticProductVisible": false,
+          "headers": {
+            "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+            "cspNonce": true,
+            "cspUnsafeEval": false,
+            "frame": "DENY",
+            "nosniff": "nosniff",
+            "referrer": "strict-origin-when-cross-origin"
+          }
+        }
+      ]
+    }
+  },
+  "freshApi": {
+    "status": 200,
+    "ttfbMs": 49.083875000000035,
+    "totalMs": 49.51920800000005,
+    "bytes": 17,
+    "queryCount": 5,
+    "publicSelects": 2,
+    "queryKinds": [
+      "begin",
+      "catalog_read_lock",
+      "public_promotions",
+      "public_products",
+      "commit"
+    ],
+    "emptyMenu": false,
+    "syntheticProductVisible": false,
+    "headers": {
+      "cacheControl": "no-store",
+      "cspNonce": true,
+      "cspUnsafeEval": false,
+      "frame": "DENY",
+      "nosniff": "nosniff",
+      "referrer": "strict-origin-when-cross-origin"
+    }
+  },
+  "privateCart": {
+    "status": 200,
+    "ttfbMs": 17.652000000000044,
+    "totalMs": 18.459375000000023,
+    "bytes": 21241,
+    "queryCount": 0,
+    "publicSelects": 0,
+    "queryKinds": [],
+    "emptyMenu": true,
+    "syntheticProductVisible": false,
+    "headers": {
+      "cacheControl": "private, no-store",
+      "cspNonce": true,
+      "cspUnsafeEval": false,
+      "frame": "DENY",
+      "nosniff": "nosniff",
+      "referrer": "no-referrer"
+    }
+  }
+}

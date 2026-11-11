@@ -165,6 +165,17 @@ describe('adversarial authentication HTTP boundary', () => {
     await pool.end();
   });
 
+  it('encrypts TOTP material and recovery codes at rest', async () => {
+    const enrolled = await enrollOwner();
+    const [factor] = await db.select().from(twoFactor);
+    expect(Boolean(factor?.secret)).toBe(true);
+    expect(Boolean(factor?.backupCodes)).toBe(true);
+    expect(factor.secret.includes(enrolled.secret)).toBe(false);
+    for (const code of enrolled.backupCodes) {
+      expect(factor.backupCodes.includes(code)).toBe(false);
+    }
+  });
+
   it.each(['two-factor/verify-totp', 'two-factor/verify-backup-code'])(
     'rejects remembered-device requests at %s before consuming the challenge or factor',
     async (path) => {

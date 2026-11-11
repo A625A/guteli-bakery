@@ -199,10 +199,13 @@ export async function revalidateCatalogActorAfterLock(
   } as const;
 }
 
-async function imagesFor(productIds: readonly string[]) {
+async function imagesFor(
+  productIds: readonly string[],
+  reader: Pick<CatalogTransaction, 'select'> = db,
+) {
   if (productIds.length === 0)
     return new Map<string, AdminProductDto['images']>();
-  const rows = await db
+  const rows = await reader
     .select({
       productId: productImages.productId,
       id: productImages.id,
@@ -501,7 +504,8 @@ export async function updateAdminProduct(
         before: safeProductState(current),
         after: safeProductState(row),
       });
-      return { product: toDto(row) } as const;
+      const groupedImages = await imagesFor([id], transaction);
+      return { product: toDto(row, groupedImages.get(id) ?? []) } as const;
     });
   } catch (error) {
     if (isUniqueViolation(error)) {
