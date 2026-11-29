@@ -1,5 +1,7 @@
 # Publicar el acceso persistente del panel
 
+Para desplegar FINAL PHASE 02, aplica primero su [secuencia definitiva para correo y permisos](despliegue-owner-settings.md). Esta página conserva la aceptación del acceso persistente de FINAL PHASE 01.
+
 Este procedimiento complementa el [informe de preparación](../audits/2026-11-11-prompt3-readiness.md) y sustituye el orden anterior que terminaba en la migración 0017. Registrar el responsable, la hora, el resultado y el SHA de cada operación. La publicación en Git y el despliegue en Netlify tienen autorizaciones distintas.
 
 1. **Confirmar Git y el despliegue vigente.** Comparar el SHA revisado de `origin/main` con el release candidato. Actualizar la auditoría de dependencias antes de desplegar y revisar cualquier aviso vigente. Las inspecciones del 11/11 y 17/11 mostraron el deploy `6af16395b3a595e8a855b534` de `3d6af97`, con publicación automática activa. En un push directo de varios commits, Netlify respeta `[skip netlify]` en el último commit. El siguiente push sin esa marca puede desplegar todos los cambios pendientes. [Documentación de Netlify](https://docs.netlify.com/deploy/manage-deploys/manage-deploys-overview/#skip-a-deploy)

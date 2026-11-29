@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import scheduledHandler from '../../netlify/functions/owner-order-email.mjs';
-import { readEmailSettings } from '@/server/notifications/email-settings';
+import {
+  readEmailSettings,
+  readEmailProviderSettings,
+} from '@/server/notifications/email-settings';
 import {
   buildOwnerOrderEmail,
   type OwnerEmailSnapshot,
@@ -12,6 +15,8 @@ const env = {
   EMAIL_NOTIFICATIONS_ENABLED: 'true',
   EMAIL_PROVIDER_READY: 'true',
   EMAIL_TEST_CONFIRMED: 'true',
+  GUTELI_DEPLOY_CONTEXT: 'production',
+  DEPLOYMENT_PLATFORM: 'netlify',
   EMAIL_PROVIDER: 'resend',
   RESEND_API_KEY: 're_test-only-key-not-real-123456789',
   EMAIL_FROM: 'orders@bakery.example',
@@ -34,7 +39,9 @@ describe('owner backup email', () => {
   it('fails closed unless every business and provider gate is explicit', () => {
     expect(readEmailSettings({})).toBeNull();
     expect(readEmailSettings(env)).not.toBeNull();
-    for (const key of Object.keys(env)) {
+    for (const key of Object.keys(env).filter(
+      (key) => key !== 'EMAIL_OWNER_TO',
+    )) {
       const changed = { ...env, [key]: undefined };
       expect(readEmailSettings(changed), key).toBeNull();
     }
@@ -47,11 +54,27 @@ describe('owner backup email', () => {
     expect(
       readEmailSettings({ ...env, EMAIL_FROM: 'onboarding@resend.dev' }),
     ).toBeNull();
+    expect(readEmailSettings({ ...env, EMAIL_OWNER_TO: undefined })).toEqual(
+      readEmailSettings({ ...env, EMAIL_OWNER_TO: 'old@example.test' }),
+    );
+  });
+
+  it('permits verifying and testing without enabling commercial orders', () => {
+    const sandbox = {
+      ...env,
+      COMMERCIAL_ORDERS_ENABLED: 'false',
+      EMAIL_TEST_CONFIRMED: 'false',
+    };
+    expect(readEmailSettings(sandbox)).toBeNull();
+    expect(readEmailProviderSettings(sandbox)).not.toBeNull();
     expect(
-      readEmailSettings({
-        ...env,
-        EMAIL_OWNER_TO: 'owner@example.com\r\nBcc: victim@example.com',
+      readEmailProviderSettings({
+        ...sandbox,
+        GUTELI_DEPLOY_CONTEXT: 'deploy-preview',
       }),
+    ).toBeNull();
+    expect(
+      readEmailProviderSettings({ ...sandbox, RESEND_API_KEY: undefined }),
     ).toBeNull();
   });
 
@@ -162,15 +185,27 @@ it('never sends from a preview, non-Netlify runtime, or incomplete production co
   const fetchImpl = vi.spyOn(globalThis, 'fetch');
   try {
     for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
-    vi.stubEnv('CONTEXT', 'deploy-preview');
-    vi.stubEnv('DEPLOYMENT_PLATFORM', 'netlify');
     expect((await scheduledHandler()).status).toBe(204);
-    vi.stubEnv('CONTEXT', 'production');
+    expect(
+      (
+        await scheduledHandler(undefined, {
+          deploy: { context: 'deploy-preview', published: true },
+        })
+      ).status,
+    ).toBe(204);
+    expect(
+      (
+        await scheduledHandler(undefined, {
+          deploy: { context: 'production', published: false },
+        })
+      ).status,
+    ).toBe(204);
+    const production = { deploy: { context: 'production', published: true } };
     vi.stubEnv('DEPLOYMENT_PLATFORM', 'oracle');
-    expect((await scheduledHandler()).status).toBe(204);
+    expect((await scheduledHandler(undefined, production)).status).toBe(204);
     vi.stubEnv('DEPLOYMENT_PLATFORM', 'netlify');
     vi.stubEnv('EMAIL_TEST_CONFIRMED', 'false');
-    expect((await scheduledHandler()).status).toBe(204);
+    expect((await scheduledHandler(undefined, production)).status).toBe(204);
     expect(fetchImpl).not.toHaveBeenCalled();
   } finally {
     vi.unstubAllEnvs();

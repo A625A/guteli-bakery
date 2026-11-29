@@ -6,7 +6,15 @@ import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 vi.hoisted(() => {
   process.env.BETTER_AUTH_SECRET = 'test-auth-secret-must-be-at-least-32-bytes';
@@ -61,6 +69,9 @@ import AdminOrdersPage from '@/app/admin/orders/page';
 import AdminPage from '@/app/admin/page';
 import AdminProductPage from '@/app/admin/products/[id]/page';
 import AdminProductsPage from '@/app/admin/products/page';
+import OwnerSettingsPage from '@/app/admin/settings/page';
+import { POST as OWNER_EMAIL } from '@/app/api/admin/settings/email/route';
+import { ownerEmailTestEnv } from '../support/owner-email-fixture';
 import SecurityPage from '@/app/admin/security/page';
 import { POST as REVOKE_ACCESS } from '@/app/api/admin/security/route';
 import AdminUsersPage from '@/app/admin/users/page';
@@ -101,7 +112,12 @@ import {
 import { POST as AUTH_POST } from '@/app/api/auth/[...all]/route';
 import { auth } from '@/server/auth/auth';
 import { provisionOwner } from '@/server/auth/provision-owner';
-import { session, user } from '@/server/db/schema';
+import {
+  auditLogs,
+  ownerEmailSettings,
+  session,
+  user,
+} from '@/server/db/schema';
 import { requireTestDatabaseUrl } from '@/test/database-url';
 
 const databaseUrl = requireTestDatabaseUrl(
@@ -169,6 +185,7 @@ async function authPost(
         cookie: jar.cookie(),
         origin: 'http://localhost:3000',
         'x-forwarded-for': `198.51.100.${150 + (sequence % 80)}`,
+        'x-nf-client-connection-ip': `198.51.100.${150 + (sequence % 80)}`,
       },
       body: JSON.stringify(body),
     }),
@@ -649,6 +666,19 @@ function routeMatrix(headersFor: () => Headers): MatrixRoute[] {
         ),
     },
     {
+      name: 'POST /api/admin/settings/email',
+      mutation: true,
+      allowedStatus: 409,
+      ownerOnly: true,
+      call: () =>
+        OWNER_EMAIL(
+          jsonRequest('/api/admin/settings/email', 'POST', headersFor(), {
+            action: 'disable',
+            revision: missingId,
+          }),
+        ),
+    },
+    {
       name: 'GET /api/admin/users',
       mutation: false,
       allowedStatus: 200,
@@ -755,6 +785,12 @@ const operationalPages: readonly PageLoader[] = [
     name: 'GET /admin/security',
     allowedOutcome: 'render',
     call: SecurityPage,
+  },
+  {
+    name: 'GET /admin/settings',
+    ownerOnly: true,
+    allowedOutcome: 'render',
+    call: OwnerSettingsPage,
   },
   {
     name: 'GET /admin/users',
@@ -892,9 +928,10 @@ function authPageExpectation(
     : 'redirect:/admin/login';
 }
 
+afterAll(() => pool.end());
+
 describe('complete admin route authorization matrix', () => {
   beforeEach(resetDatabase);
-  afterAll(() => pool.end());
 
   it('fails closed when an allowed-role route returns a server error', () => {
     expect(() => expectAuthorizedStatus(500, 200, 'synthetic route')).toThrow();
@@ -1004,4 +1041,278 @@ describe('complete admin route authorization matrix', () => {
       }
     }
   }, 180_000);
+});
+
+describe('owner backup email with real admin sessions and PostgreSQL', () => {
+  const backupEmail = 'new-destination@example.test';
+  const path = '/api/admin/settings/email';
+  const destination = async () =>
+    (await db.select().from(ownerEmailSettings))[0];
+  let messages: { to: string[]; subject: string; text: string }[];
+  let providerStatus: number;
+
+  beforeEach(async () => {
+    await resetDatabase();
+    for (const [key, value] of Object.entries(ownerEmailTestEnv))
+      vi.stubEnv(key, value);
+    vi.stubEnv('COMMERCIAL_ORDERS_ENABLED', 'false');
+    vi.stubEnv('EMAIL_OWNER_TO', 'old-destination@example.test');
+    messages = [];
+    providerStatus = 200;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      expect(url).toBe('https://api.resend.com/emails');
+      messages.push(JSON.parse(String(init?.body)));
+      return providerStatus === 200
+        ? Response.json({ id: randomUUID() })
+        : new Response('private provider diagnostics', {
+            status: providerStatus,
+          });
+    });
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  function post(
+    jar: CookieJar,
+    body: Record<string, unknown>,
+    origin?: string,
+  ) {
+    return OWNER_EMAIL(jsonRequest(path, 'POST', jar.headers(origin), body));
+  }
+  const codeFrom = (message: { text: string }) =>
+    /: ([\w-]{22})\n/.exec(message.text)![1];
+
+  it('requires a verified OWNER, trusted origin and recent actual MFA for destination and enable', async () => {
+    const actor = await enrolledOwner();
+    const revision = (await destination()).revision;
+    const change = {
+      action: 'request-verification',
+      email: backupEmail,
+      revision,
+    };
+    expect((await post(new CookieJar(), change)).status).toBe(401);
+    expect(
+      (await post(actor.jar, change, 'https://foreign.example')).status,
+    ).toBe(403);
+    expect(
+      (
+        await post(actor.jar, {
+          ...change,
+          email: 'a@example.test\r\nBcc: b@example.test',
+        })
+      ).status,
+    ).toBe(400);
+    await db
+      .update(user)
+      .set({ role: 'ADMIN' })
+      .where(eq(user.id, actor.userId));
+    expect((await post(actor.jar, change)).status).toBe(403);
+    await db
+      .update(user)
+      .set({ role: 'OWNER' })
+      .where(eq(user.id, actor.userId));
+    await db
+      .update(session)
+      .set({
+        mfaVerifiedAt: new Date(Date.now() - 10 * 60_000 - 1_000),
+      })
+      .where(eq(session.id, actor.sessionId));
+    for (const body of [change, { action: 'enable', revision }]) {
+      const response = await post(actor.jar, body);
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        error: { code: 'REAUTHENTICATION_REQUIRED' },
+      });
+    }
+    expect(messages).toHaveLength(0);
+    expect(await destination()).toMatchObject({
+      email: null,
+      enabled: false,
+      revision,
+    });
+  });
+
+  it('serializes verification, consumes the challenge, and persists activation without exposing credentials', async () => {
+    const { jar } = await enrolledOwner();
+    const revision = (await destination()).revision;
+    const issue = {
+      action: 'request-verification',
+      email: backupEmail,
+      revision,
+    };
+    const attempts = await Promise.all([post(jar, issue), post(jar, issue)]);
+    expect(attempts.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect(messages).toHaveLength(1);
+    const code = codeFrom(messages[0]);
+    expect(messages[0].to).toEqual([backupEmail]);
+    const rawResponse = await attempts.find((response) => response.ok)!.text();
+    expect(rawResponse).not.toContain(code);
+    const pending = await destination();
+    expect(pending).toMatchObject({
+      email: backupEmail,
+      enabled: false,
+      verifiedAt: null,
+    });
+    expect(pending.challengeDigest).toHaveLength(64);
+    expect(pending.challengeDigest).not.toBe(code);
+    expect(
+      (await post(jar, { action: 'enable', revision: pending.revision }))
+        .status,
+    ).toBe(409);
+    expect(
+      (await post(jar, { action: 'test', revision: pending.revision })).status,
+    ).toBe(409);
+    const verify = { action: 'verify', revision: pending.revision, code };
+    const confirmations = await Promise.all([
+      post(jar, verify),
+      post(jar, verify),
+    ]);
+    expect(confirmations.map(({ status }) => status).sort()).toEqual([
+      200, 409,
+    ]);
+    const verified = await destination();
+    expect(verified).toMatchObject({
+      challengeDigest: null,
+      challengeExpiresAt: null,
+      enabled: false,
+    });
+    expect(verified.verifiedAt).toBeInstanceOf(Date);
+    expect(
+      (await post(jar, { ...verify, revision: verified.revision })).status,
+    ).toBe(400);
+    const testEmail = await post(jar, {
+      action: 'test',
+      revision: verified.revision,
+    });
+    expect(testEmail.status).toBe(200);
+    expect(messages[1]).toMatchObject({
+      to: [backupEmail],
+      subject: expect.stringContaining('Prueba'),
+    });
+    expect(messages[1].text).not.toContain(code);
+    const enable = await post(jar, {
+      action: 'enable',
+      revision: verified.revision,
+    });
+    expect(enable.status).toBe(200);
+    expect(enable.headers.get('cache-control')).toBe('private, no-store');
+    expect(await enable.json()).toMatchObject({
+      settings: { enabled: true, receivingOrders: false },
+    });
+    const persisted = await destination();
+    expect(persisted.enabled).toBe(true);
+    expect((await authPost('sign-out', {}, jar)).status).toBe(200);
+    expect(await destination()).toEqual(persisted);
+    const audit = await db
+      .select()
+      .from(auditLogs)
+      .where(eq(auditLogs.entityType, 'OWNER_EMAIL_SETTINGS'));
+    expect(audit.map((row) => row.action)).toEqual(
+      expect.arrayContaining([
+        'OWNER_EMAIL_VERIFICATION_REQUESTED',
+        'OWNER_EMAIL_VERIFIED',
+        'OWNER_EMAIL_TEST_REQUESTED',
+        'OWNER_EMAIL_ENABLED',
+      ]),
+    );
+    expect(JSON.stringify(audit)).not.toMatch(/example\.test|re_synthetic/);
+    expect(JSON.stringify(audit)).not.toContain(code);
+  });
+
+  it('fails closed in previews, reports provider failure safely and expires superseded codes', async () => {
+    const { jar } = await enrolledOwner();
+    const requestCode = async (email = backupEmail) =>
+      post(jar, {
+        action: 'request-verification',
+        email,
+        revision: (await destination()).revision,
+      });
+    vi.stubEnv('GUTELI_DEPLOY_CONTEXT', 'deploy-preview');
+    expect((await requestCode()).status).toBe(503);
+    expect(messages).toHaveLength(0);
+    expect((await destination()).email).toBeNull();
+    vi.stubEnv('GUTELI_DEPLOY_CONTEXT', 'production');
+    vi.stubEnv('RESEND_API_KEY', undefined);
+    expect((await requestCode()).status).toBe(503);
+    expect(messages).toHaveLength(0);
+    vi.stubEnv('RESEND_API_KEY', ownerEmailTestEnv.RESEND_API_KEY);
+    providerStatus = 503;
+    const failure = await requestCode();
+    expect(failure.status).toBe(502);
+    expect(await failure.text()).not.toContain('private provider diagnostics');
+    expect((await destination()).enabled).toBe(false);
+    providerStatus = 200;
+    const next = 'replacement@example.test';
+    expect((await requestCode(next)).status).toBe(200);
+    const revision = (await destination()).revision;
+    expect(
+      (
+        await post(jar, {
+          action: 'verify',
+          revision,
+          code: codeFrom(messages[0]),
+        })
+      ).status,
+    ).toBe(400);
+    await db
+      .update(ownerEmailSettings)
+      .set({ challengeExpiresAt: new Date(0) });
+    expect(
+      (
+        await post(jar, {
+          action: 'verify',
+          revision,
+          code: codeFrom(messages[1]),
+        })
+      ).status,
+    ).toBe(400);
+    expect(await destination()).toMatchObject({
+      email: next,
+      verifiedAt: null,
+      enabled: false,
+    });
+  });
+
+  it('limits verification requests, confirmation failures and test messages durably', async () => {
+    const { jar } = await enrolledOwner();
+    let revision = (await destination()).revision;
+    for (let index = 0; index < 5; index++) {
+      expect(
+        (
+          await post(jar, {
+            action: 'request-verification',
+            email: backupEmail,
+            revision,
+          })
+        ).status,
+      ).toBe(200);
+      revision = (await destination()).revision;
+    }
+    const blocked = await post(jar, {
+      action: 'request-verification',
+      email: backupEmail,
+      revision,
+    });
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(messages).toHaveLength(5);
+    const validCode = codeFrom(messages.at(-1)!);
+    const badCode = 'z'.repeat(22);
+    for (let index = 0; index < 9; index++) {
+      expect(
+        (await post(jar, { action: 'verify', revision, code: badCode })).status,
+      ).toBe(400);
+    }
+    expect(
+      (await post(jar, { action: 'verify', revision, code: validCode })).status,
+    ).toBe(200);
+    revision = (await destination()).revision;
+    expect(
+      (await post(jar, { action: 'verify', revision, code: badCode })).status,
+    ).toBe(429);
+    for (let index = 0; index < 3; index++) {
+      expect((await post(jar, { action: 'test', revision })).status).toBe(200);
+    }
+    expect((await post(jar, { action: 'test', revision })).status).toBe(429);
+    expect(messages).toHaveLength(8);
+  });
 });

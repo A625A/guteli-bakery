@@ -150,7 +150,6 @@ describe('createOrder concurrency', () => {
     expect(storedIdempotency).toHaveLength(1);
     expect(storedOutbox.map((event) => event.eventType).sort()).toEqual([
       'OWNER_ORDER_CREATED',
-      'OWNER_ORDER_EMAIL',
     ]);
     expect(storedAudit).toHaveLength(1);
   });
@@ -203,7 +202,6 @@ describe('createOrder concurrency', () => {
     expect(storedIdempotency).toHaveLength(1);
     expect(storedOutbox.map((event) => event.eventType).sort()).toEqual([
       'OWNER_ORDER_CREATED',
-      'OWNER_ORDER_EMAIL',
     ]);
   });
 });

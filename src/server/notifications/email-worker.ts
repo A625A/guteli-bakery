@@ -1,7 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { and, asc, eq, isNull, lte, or } from 'drizzle-orm';
+import { and, asc, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import { outboxEvents } from '../db/schema';
 import type { OrdersDatabase } from '../orders/types';
+import {
+  activeEmailDestination,
+  readOwnerEmailDestination,
+} from './email-destination';
 import { buildOwnerOrderEmail } from './email-message';
 import type { EmailSettings } from './email-settings';
 import { OWNER_EMAIL_EVENT } from './email-outbox';
@@ -10,12 +14,12 @@ import { sendOwnerEmail } from './email-provider';
 const MAX_ATTEMPTS = 5;
 // Stop conservatively before Resend's 24h key expiry. A late ambiguous retry could duplicate mail.
 const SAFE_RETRY_WINDOW_MS = 23 * 60 * 60 * 1000;
-const fingerprint = (settings: EmailSettings) =>
+const fingerprint = (settings: EmailSettings, email: string) =>
   createHash('sha256')
     .update(
       JSON.stringify([
         settings.EMAIL_FROM,
-        settings.EMAIL_OWNER_TO,
+        email,
         settings.EMAIL_ADMIN_ORIGIN,
         settings.RESEND_API_KEY,
       ]),
@@ -38,6 +42,11 @@ export async function processNextOwnerEmail({
 }: Options) {
   if (!settings) return 'DISABLED';
   const prepared = await database.transaction(async (transaction) => {
+    const destination = activeEmailDestination(
+      await readOwnerEmailDestination(transaction, 'share'),
+      settings,
+    );
+    if (!destination) return { disabled: true as const };
     const [event] = await transaction
       .select()
       .from(outboxEvents)
@@ -52,7 +61,11 @@ export async function processNextOwnerEmail({
           ),
         ),
       )
-      .orderBy(asc(outboxEvents.createdAt), asc(outboxEvents.id))
+      .orderBy(
+        sql`CASE WHEN ${outboxEvents.payload}->'ownerEmail'->>'destinationRevision' = ${destination.revision} THEN 0 ELSE 1 END`,
+        asc(outboxEvents.createdAt),
+        asc(outboxEvents.id),
+      )
       .limit(1)
       .for('update', { skipLocked: true });
     if (!event) return null;
@@ -63,21 +76,26 @@ export async function processNextOwnerEmail({
           state: 'BLOCKED',
           deliveryStatus: unknown ? 'UNKNOWN' : 'BLOCKED',
           lastErrorCode: code,
+          attemptToken: null,
           leaseExpiresAt: null,
           updatedAt: now(),
         })
         .where(eq(outboxEvents.id, event.id));
-      return { blocked: true as const };
+      return { blocked: true as const, disabled: false as const };
     };
     if (event.createdAt < new Date(settings.EMAIL_SEND_AFTER))
       return block('EMAIL_BEFORE_ACTIVATION');
     if (!event.payload.ownerEmail || !event.dedupeKey)
       return block('EMAIL_INVALID_EVENT');
     const data = event.payload.ownerEmail;
-    const configurationFingerprint = fingerprint(settings);
+    if (data.destinationRevision !== destination.revision)
+      return block('EMAIL_DESTINATION_CHANGED', event.attempts > 0);
+    const configurationFingerprint = fingerprint(settings, destination.email);
     if (
       data.frozen &&
-      data.frozen.configurationFingerprint !== configurationFingerprint
+      (data.frozen.configurationFingerprint !== configurationFingerprint ||
+        data.frozen.request.to.length !== 1 ||
+        data.frozen.request.to[0] !== destination.email)
     )
       return block('EMAIL_CONFIGURATION_CHANGED', true);
     const frozen = data.frozen ?? {
@@ -85,7 +103,7 @@ export async function processNextOwnerEmail({
       configurationFingerprint,
       request: {
         from: settings.EMAIL_FROM,
-        to: [settings.EMAIL_OWNER_TO],
+        to: [destination.email],
         ...buildOwnerOrderEmail(data.snapshot, settings.EMAIL_ADMIN_ORIGIN),
       },
     };
@@ -105,9 +123,16 @@ export async function processNextOwnerEmail({
         updatedAt: now(),
       })
       .where(eq(outboxEvents.id, event.id));
-    return { blocked: false as const, event, frozen, attemptToken };
+    return {
+      blocked: false as const,
+      disabled: false as const,
+      event,
+      frozen,
+      attemptToken,
+    };
   });
   if (!prepared) return 'IDLE';
+  if (prepared.disabled) return 'DISABLED';
   if (prepared.blocked) return 'BLOCKED';
   const result = await sendOwnerEmail({
     apiKey: settings.RESEND_API_KEY,

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   index,
   integer,
@@ -27,6 +28,7 @@ export type OrderOutboxPayload = {
   orderId: string;
   requestId: string;
   ownerEmail?: {
+    destinationRevision?: string;
     snapshot: import('../../notifications/email-message').OwnerEmailSnapshot;
     frozen?: import('../../notifications/email-message').FrozenOwnerEmail;
   };
@@ -198,6 +200,38 @@ export const operationalChecks = pgTable(
     check(
       'operational_checks_status',
       sql`${table.status} IN ('ok', 'failed')`,
+    ),
+  ],
+);
+
+// Singleton initialized by migration. The runtime may only read and update it.
+export const ownerEmailSettings = pgTable(
+  'owner_email_settings',
+  {
+    id: uuid('id').primaryKey(),
+    revision: uuid('revision').notNull().defaultRandom(),
+    email: varchar('email', { length: 254 }),
+    providerFingerprint: varchar('provider_fingerprint', { length: 64 }),
+    verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    challengeDigest: varchar('challenge_digest', { length: 64 }),
+    challengeExpiresAt: timestamp('challenge_expires_at', {
+      withTimezone: true,
+    }),
+    enabled: boolean('enabled').notNull().default(false),
+  },
+  (table) => [
+    check(
+      'owner_email_singleton',
+      sql`${table.id} = '00000000-0000-4000-8000-000000000001'`,
+    ),
+    check(
+      'owner_email_verification_state',
+      sql`(${table.challengeDigest} IS NULL) = (${table.challengeExpiresAt} IS NULL)
+        AND (${table.email} IS NULL) = (${table.providerFingerprint} IS NULL)
+        AND (${table.verifiedAt} IS NULL OR
+          (${table.email} IS NOT NULL AND ${table.challengeDigest} IS NULL))
+        AND (${table.challengeDigest} IS NULL OR ${table.email} IS NOT NULL)
+        AND (NOT ${table.enabled} OR ${table.verifiedAt} IS NOT NULL)`,
     ),
   ],
 );

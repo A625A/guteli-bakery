@@ -28,6 +28,7 @@ async function prepared() {
   vi.mocked(pool.query).mockResolvedValue({
     rows: [
       {
+        writable: true,
         migrations: journal.entries.length,
         latest: String(journal.entries.at(-1)?.when),
       },
@@ -49,6 +50,19 @@ describe('safe public readiness', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ status: 'ok' });
     expect(response.headers.get('cache-control')).toContain('no-store');
+  });
+  it('fails closed for missing write privileges on the singleton settings row', async () => {
+    await prepared();
+    vi.mocked(pool.query).mockResolvedValue({
+      rows: [
+        {
+          migrations: journal.entries.length,
+          latest: String(journal.entries.at(-1)?.when),
+          writable: false,
+        },
+      ],
+    } as never);
+    expect((await GET()).status).toBe(503);
   });
   it('fails closed for database outage without leaking diagnostics', async () => {
     await prepared();

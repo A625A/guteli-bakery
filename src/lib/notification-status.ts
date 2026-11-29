@@ -23,6 +23,10 @@ const errorLabels: Readonly<Record<string, string>> = {
     'La configuración del correo cambió; requiere revisión antes de reenviar.',
   EMAIL_IDEMPOTENCY_EXPIRED:
     'Venció el período seguro para reintentar el correo; revisa el proveedor antes de reenviar.',
+  EMAIL_DESTINATION_CHANGED:
+    'La activación del correo cambió. Este aviso queda bloqueado.',
+  EMAIL_LEGACY_DISABLED:
+    'El aviso pertenece a la configuración anterior. Queda bloqueado.',
   EMAIL_BEFORE_ACTIVATION:
     'Este pedido es anterior al período autorizado para avisos por correo.',
   EMAIL_INVALID_EVENT:

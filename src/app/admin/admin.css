@@ -1016,3 +1016,31 @@
 .admin-shell .admin-operations .admin-dashboard__card strong {
   font-size: 14px;
 }
+
+.admin-email-settings dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  column-gap: 1rem;
+  row-gap: 0.5rem;
+}
+.admin-email-settings dt {
+  font-weight: 600;
+}
+.admin-email-settings dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.admin-email-settings form {
+  margin-block: 1rem;
+}
+.admin-email-settings input {
+  max-width: 30rem;
+}
+.admin-email-settings__actions {
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+.admin-email-settings [role='status']:not(:empty),
+.admin-email-settings [role='alert']:not(:empty) {
+  margin-top: 1rem;
+}

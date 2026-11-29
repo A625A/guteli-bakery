@@ -7,15 +7,28 @@ import {
   outboxEvents,
 } from '../db/schema';
 import type { OrdersTransaction } from '../orders/types';
+import {
+  activeEmailDestination,
+  readOwnerEmailDestination,
+} from './email-destination';
+import { readEmailSettings } from './email-settings';
 
-export const OWNER_EMAIL_EVENT = 'OWNER_ORDER_EMAIL';
+export const OWNER_EMAIL_EVENT = 'OWNER_ORDER_EMAIL_V2';
+export const LEGACY_OWNER_EMAIL_EVENT = 'OWNER_ORDER_EMAIL';
 
 /** Called inside order creation's transaction, after authoritative pricing review. No network I/O. */
 export async function enqueueOwnerOrderEmail(
   transaction: OrdersTransaction,
   identity: { orderId: string; requestId: string },
   now: Date,
+  settings = readEmailSettings(),
 ) {
+  if (!settings || now < new Date(settings.EMAIL_SEND_AFTER)) return;
+  const destination = activeEmailDestination(
+    await readOwnerEmailDestination(transaction, 'share'),
+    settings,
+  );
+  if (!destination) return;
   const [order] = await transaction
     .select()
     .from(orders)
@@ -54,6 +67,7 @@ export async function enqueueOwnerOrderEmail(
       payload: {
         ...identity,
         ownerEmail: {
+          destinationRevision: destination.revision,
           snapshot: {
             publicId: order.publicId,
             fulfillment: order.fulfillment,

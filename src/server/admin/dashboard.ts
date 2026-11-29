@@ -1,6 +1,14 @@
 import 'server-only';
 
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import {
+  activeEmailDestination,
+  readOwnerEmailDestination,
+} from '@/server/notifications/email-destination';
+import {
+  LEGACY_OWNER_EMAIL_EVENT,
+  OWNER_EMAIL_EVENT,
+} from '@/server/notifications/email-outbox';
 import { readEmailSettings } from '@/server/notifications/email-settings';
 
 import { requireAdmin } from '@/server/auth/authorize';
@@ -56,7 +64,9 @@ export async function getAdminDashboard(
 ): Promise<AdminDashboardDTO> {
   await requireAdmin(requestHeaders);
 
+  const emailSettings = readEmailSettings();
   const [
+    emailDestination,
     counts,
     todayRows,
     notificationRows,
@@ -64,6 +74,7 @@ export async function getAdminDashboard(
     recentOrders,
     failedEmailOrders,
   ] = await Promise.all([
+    emailSettings ? readOwnerEmailDestination(db) : undefined,
     db
       .select({
         orderStatus: orders.orderStatus,
@@ -99,7 +110,8 @@ export async function getAdminDashboard(
       .where(
         inArray(outboxEvents.eventType, [
           'OWNER_ORDER_CREATED',
-          'OWNER_ORDER_EMAIL',
+          LEGACY_OWNER_EMAIL_EVENT,
+          OWNER_EMAIL_EVENT,
         ]),
       ),
     db
@@ -145,7 +157,10 @@ export async function getAdminDashboard(
       )
       .where(
         and(
-          eq(outboxEvents.eventType, 'OWNER_ORDER_EMAIL'),
+          inArray(outboxEvents.eventType, [
+            LEGACY_OWNER_EMAIL_EVENT,
+            OWNER_EMAIL_EVENT,
+          ]),
           inArray(outboxEvents.state, ['FAILED', 'BLOCKED']),
         ),
       )
@@ -159,7 +174,11 @@ export async function getAdminDashboard(
   for (const row of counts) orderCounts[row.orderStatus] = row.count;
 
   return {
-    emailConfigured: readEmailSettings() !== null,
+    emailConfigured: Boolean(
+      emailSettings &&
+      now >= new Date(emailSettings.EMAIL_SEND_AFTER) &&
+      activeEmailDestination(emailDestination, emailSettings),
+    ),
     failedEmailOrders,
     orderCounts,
     ordersReceivedTodayCount: todayRows[0]?.count ?? 0,
