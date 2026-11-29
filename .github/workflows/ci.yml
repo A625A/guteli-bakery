@@ -1,0 +1,68 @@
+# Validación local al runner con datos sintéticos y sin permisos de despliegue.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Node 22 / verificación
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: guteli_test
+          POSTGRES_USER: guteli
+          POSTGRES_PASSWORD: guteli
+        ports:
+          - 55433:5432
+        options: >-
+          --health-cmd "pg_isready -U guteli -d guteli_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run test:integration
+        env:
+          DATABASE_URL_TEST: postgresql://guteli:guteli@127.0.0.1:55433/guteli_test
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_DEMO_MODE: 'true'
+          DATABASE_URL: postgresql://build:build@127.0.0.1:5432/guteli
+          BETTER_AUTH_URL: http://127.0.0.1:3000
+          BETTER_AUTH_SECRET: build-only-auth-secret-must-be-at-least-32-bytes
+          RATE_LIMIT_SECRET: build-only-rate-limit-secret-must-be-at-least-32-bytes
+          RECEIPT_TOKEN_SECRET: build-only-receipt-secret-must-be-at-least-32-bytes
+          TRUSTED_PROXY_HOPS: '1'
+          COMMERCIAL_ORDERS_ENABLED: 'false'
+          PAYMENTS_ENABLED: 'false'
+          DELIVERY_MAPS_ENABLED: 'false'
+          DELIVERY_PROVIDER_APPROVED: 'false'
+          DELIVERY_COVERAGE_ENABLED: 'false'
+          WHATSAPP_NOTIFICATIONS_ENABLED: 'false'
+          WHATSAPP_AUTOMATION_AUTHORIZED: 'false'
+          WHATSAPP_WEBHOOKS_ENABLED: 'false'
+          EMAIL_NOTIFICATIONS_ENABLED: 'false'
+          EMAIL_PROVIDER_READY: 'false'
+          EMAIL_TEST_CONFIRMED: 'false'
