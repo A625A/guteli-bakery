@@ -3,7 +3,9 @@
 import { useState, type FormEvent } from 'react';
 import { adminAuthClient } from './auth-client';
 
-export function SecurityStepUp() {
+export function SecurityStepUp({
+  description = 'Ingresa el código que aparece ahora en tu autenticador. Durante los próximos diez minutos podrás registrar cobros y cambiar accesos.',
+}: { description?: string } = {}) {
   const [code, setCode] = useState('');
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
@@ -32,10 +34,7 @@ export function SecurityStepUp() {
   return (
     <section className="admin-panel" aria-label="Confirmar mi identidad">
       <h2>Confirmar mi identidad</h2>
-      <p>
-        Ingresa el código que aparece ahora en tu autenticador. Durante los
-        próximos diez minutos podrás registrar cobros y cambiar accesos.
-      </p>
+      <p>{description}</p>
       <form onSubmit={verify}>
         <label>
           Código del autenticador

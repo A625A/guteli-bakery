@@ -433,7 +433,7 @@ describe('createOrder', () => {
       orders: 1,
       items: 1,
       idempotency: 1,
-      outbox: 2,
+      outbox: 1,
       audit: 1,
     });
   });
@@ -455,7 +455,7 @@ describe('createOrder', () => {
         orders: 1,
         items: 1,
         idempotency: 1,
-        outbox: 2,
+        outbox: 1,
         audit: 1,
       });
     } finally {
@@ -478,7 +478,7 @@ describe('createOrder', () => {
       orders: 1,
       items: 1,
       idempotency: 1,
-      outbox: 2,
+      outbox: 1,
       audit: 1,
     });
   });
@@ -515,7 +515,7 @@ describe('createOrder', () => {
       orders: 2,
       items: 1,
       idempotency: 1,
-      outbox: 2,
+      outbox: 1,
       audit: 1,
     });
   });

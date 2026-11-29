@@ -5,14 +5,16 @@ import { readEmailSettings } from '../../src/server/notifications/email-settings
 import { processNextOwnerEmail } from '../../src/server/notifications/email-worker';
 
 /** Netlify invokes this schedule internally; it is not a public email-trigger URL. */
-export default async function handler() {
-  // Previews/local development never send, even when someone copies production flags.
+export default async function handler(
+  _request?: Request,
+  context?: { deploy?: { context?: string; published?: boolean } },
+) {
   if (
-    process.env.CONTEXT !== 'production' ||
-    process.env.DEPLOYMENT_PLATFORM !== 'netlify'
+    context?.deploy?.context !== 'production' ||
+    context.deploy.published !== true
   )
     return new Response(null, { status: 204 });
-  const settings = readEmailSettings();
+  const settings = readEmailSettings(process.env, context.deploy.context);
   if (!settings) return new Response(null, { status: 204 });
   if (!process.env.DATABASE_URL) throw new Error('Email database unavailable');
   const pool = new Pool({

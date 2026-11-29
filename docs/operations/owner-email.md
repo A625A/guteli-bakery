@@ -1,56 +1,33 @@
 # Correo de respaldo para pedidos
 
-Implementación local, deshabilitada por defecto. No se creó ninguna cuenta, remitente, destinatario ni credencial; no se envió correo real. El dueño conserva su WhatsApp personal y el panel `/admin` conserva el registro autorizado del pedido.
+En el panel, abre **Configuración → Correo de respaldo para pedidos** con una cuenta de propietario. WhatsApp sigue siendo el canal principal y el panel conserva el registro del pedido. El correo configurado aquí se usa para avisos de pedidos. Las credenciales y los mecanismos de recuperación de la cuenta siguen en **Seguridad de mi cuenta**.
 
-## Proveedor y requisitos externos
+## Gestionar el correo desde el panel
 
-Consulta de fuentes oficiales: 2026-11-09. Resend es la opción implementada por su API transaccional y claves de idempotencia; no requiere un SDK adicional. Su plan gratuito permite **3,000 correos mensuales y 100 diarios**; los mensajes entrantes también consumen cuota. El límite diario usa UTC. Actualmente admite tres dominios verificados. Esto debería cubrir un correo por pedido en una panadería pequeña; el volumen real debe confirmarlo el dueño. [Cuotas de Resend](https://resend.com/docs/knowledge-base/account-quotas-and-limits), [precios](https://resend.com/pricing).
+1. En **Confirmar mi identidad**, introduce el código de tu autenticador. La sesión dispone de diez minutos para las acciones que envían correo, verifican un código o activan los avisos.
+2. En **Correo de respaldo**, escribe la dirección y selecciona **Enviar código al correo**. Si cambias la dirección desde una configuración existente, esta acción desactiva los avisos anteriores. Abre la bandeja de entrada o de correo no deseado.
+3. Copia el código recibido y selecciona **Verificar correo** dentro de los 15 minutos siguientes. Si vence, solicita otro código. Cada solicitud invalida el código anterior.
+4. Usa **Enviar correo de prueba** para comprobar la recepción en el mismo buzón. El contenido de prueba es fijo y carece de información de pedidos o credenciales. El panel informa de la aceptación por el proveedor.
+5. Selecciona **Activar avisos**. El panel informa **En pausa** cuando la configuración está guardada y las guardas del servidor todavía impiden enviar pedidos. **Desactivar avisos** queda disponible cuando el envío está activado en la configuración, incluso durante una incidencia del proveedor.
 
-Para enviar a la dirección real del dueño se requiere un dominio propio y verificado; `onboarding@resend.dev` no es un remitente de producción. El operador debe completar los registros DNS que Resend indique (SPF/DKIM y política DMARC adecuada), confirmar el estado de verificación y usar una clave restringida a envío. Este trabajo no cambia DNS ni registra dominios. [Dominios verificados](https://resend.com/docs/dashboard/domains/introduction), [gestión de dominios](https://resend.com/docs/dashboard/domains/managing-domains).
+El servidor conserva la configuración tras cerrar sesión, reiniciar o desplegar. Las operaciones por tienda se limitan a 5 solicitudes de código por hora, 10 validaciones por 15 minutos y 3 pruebas por hora en ventanas fijas. La verificación vincula la dirección con la configuración vigente del remitente y la clave de envío. Tras una rotación, el propietario debe verificar de nuevo y activar la nueva configuración.
 
-Brevo es una alternativa con **300 envíos gratuitos al día**, sin acumulación diaria; la versión gratuita conserva su marca. También requiere preparar y autenticar el remitente. No se implementó un segundo adaptador porque agrega complejidad y la elección de Resend permite proteger los reintentos con una clave de idempotencia explícita. Si el volumen supera Resend, revisar la cuota o un cambio de proveedor con pruebas antes de activarlo. [Límites gratuitos de Brevo](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan), [autenticación del dominio](https://help.brevo.com/hc/en-us/articles/35852083084178-Domain-setup-for-better-email-deliverability).
+## Preparar Resend después de la autorización
 
-## Flujo duradero
+1. En el panel de Resend, añade un dominio o subdominio que pertenezca al negocio. Sigue los registros de envío que indique la consola y comprueba el estado verificado. Coordina SPF, DKIM y DMARC con el responsable del dominio. Usa una dirección de ese dominio como remitente de avisos. [Dominios verificados](https://resend.com/docs/dashboard/domains/introduction)
+2. Genera una clave **Sending access** limitada al dominio verificado y guárdala en el gestor de secretos. Excluye los contextos de preview, branches, desarrollo y Preview Server. Usa variables de alcance **Functions** para el runtime. [Permisos de claves de Resend](https://resend.com/changelog/new-api-key-permissions) · [Netlify Functions y variables](https://docs.netlify.com/build/functions/environment-variables/)
+3. Configura en Production del servidor `DEPLOYMENT_PLATFORM=netlify`, `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` y `EMAIL_FROM`. Para los enlaces de avisos usa `EMAIL_ADMIN_ORIGIN` con el origen HTTPS autorizado, sin rutas ni parámetros. Conserva inicialmente `EMAIL_NOTIFICATIONS_ENABLED=false`, `EMAIL_PROVIDER_READY=false`, `EMAIL_SETTINGS_TEST_ENABLED=false` y `EMAIL_TEST_CONFIRMED=false`. Retira `EMAIL_OWNER_TO` del entorno. El panel almacena la dirección que el propietario verifique.
+4. Después de aprobar el remitente, el buzón y una ventana de pruebas reales, configura `EMAIL_PROVIDER_READY=true` y `EMAIL_SETTINGS_TEST_ENABLED=true` en Production mediante el despliegue autorizado. Mantén `COMMERCIAL_ORDERS_ENABLED=false`, `EMAIL_NOTIFICATIONS_ENABLED=false` y `EMAIL_TEST_CONFIRMED=false`. El dueño confirma MFA, recibe y valida el código y después solicita el envío de prueba al buzón verificado. Al cerrar la ventana, vuelve a `EMAIL_SETTINGS_TEST_ENABLED=false` y verifica que el cambio quedó efectivo.
+5. Para una apertura comercial autorizada, confirma el formato y enlace de administración con una prueba controlada, fija `EMAIL_SEND_AFTER` con zona horaria y un corte acordado, y configura `EMAIL_TEST_CONFIRMED=true` y `EMAIL_NOTIFICATIONS_ENABLED=true` mediante una aprobación distinta. El envío de pedidos exige además comercio autorizado, proveedor listo y correo verificado y activado en el panel. El flujo comercial puede operar con `EMAIL_SETTINGS_TEST_ENABLED=false`. Autoriza otra ventana de pruebas para verificar cualquier cambio posterior de destinatario desde el panel.
 
-La creación del pedido inserta `OWNER_ORDER_EMAIL` en el outbox **en la misma transacción** que guarda el pedido. `email:order:<id interno>` es único. El snapshot contiene referencia, productos/cantidades, modalidad, fecha, método seleccionado y totales calculados por el servidor. No contiene nombre, teléfono, dirección, notas, token privado, contraseña ni credenciales. Ninguna llamada al proveedor ocurre durante checkout. Si el proveedor falla, el pedido sigue guardado y visible en el panel.
+La app Next exige un build de Netlify en contexto `production`. La función programada comprueba el contexto Production y que pertenezca al deploy publicado, mediante los datos que entrega Netlify. En ambos casos se exigen también las guardas del servidor. Los cambios a variables de Functions requieren un nuevo deploy. [Contexto del build](https://docs.netlify.com/build/configure-builds/environment-variables/) · [Contexto de Functions](https://docs.netlify.com/build/functions/api/)
 
-El mensaje contiene un enlace HTTPS a `/admin/orders/<referencia>/` que exige la sesión administrativa y MFA existentes. No es un enlace mágico de ingreso. Informa que los detalles corresponden al momento de guardar y pide consultar el panel para el estado, la aceptación del total y los pagos actuales. Los envíos pendientes se indican como pendientes, sin inventar un total final.
+## Outbox y diagnóstico
 
-Antes del primer intento se congela en el outbox la solicitud exacta, incluidos remitente, destinatario y texto. Los reintentos usan esos mismos bytes y la misma clave. Una huella de configuración detecta cambios de cuenta/clave, origen, remitente o destinatario y bloquea el reenvío automático para evitar que el mismo pedido llegue a una dirección diferente. La clave de API nunca se guarda en el outbox.
+- La transacción del pedido crea `OWNER_ORDER_EMAIL_V2` solo cuando el destinatario verificado está activo y el pedido cae dentro de la ventana autorizada. La clave `email:order:<id interno>` sigue siendo única. El snapshot contiene referencia, modalidad, fecha, productos, método y totales al guardar. Excluye el nombre, teléfono, ubicación, notas y credenciales del cliente.
+- La revisión de configuración registrada en cada evento fija la activación que lo produjo. Cambiar el correo o desactivar invalida esa revisión. Una activación posterior genera una revisión nueva y deja fuera los pedidos anteriores. El worker bloquea las filas pendientes de revisiones antiguas al volver a examinarlas. El worker anterior solo reconoce `OWNER_ORDER_EMAIL`.
+- Un intento reclamado antes de una desactivación o cambio puede completar el envío a su dirección original. Cada reintento posterior pasa otra vez los controles de revisión, remitente, proveedor y destinatario. Se mantienen el cuerpo y la clave de idempotencia, con una concesión de 60 segundos. Tras cinco intentos o 23 horas desde el primero, se requiere revisión. Resend conserva la clave durante 24 horas. [Idempotencia de Resend](https://resend.com/docs/dashboard/emails/idempotency-keys)
+- `ACCEPTED` significa aceptado por la API. La entrega, los rebotes y el correo no deseado se investigan en el proveedor. Si figura `UNKNOWN`, una solicitud pudo haberse aceptado antes del bloqueo. Consulta el detalle del pedido y los registros de Resend antes de intervenir. Los diagnósticos del proveedor se mantienen fuera de la auditoría de la aplicación.
+- Si se cae el proveedor, los pedidos ya guardados siguen en el panel. El correo de respaldo no confirma que el cliente haya escrito por WhatsApp, que se aceptó el pedido ni que se recibió un pago.
 
-Cada ejecución reclama una fila con bloqueo y `SKIP LOCKED`, registra un token de intento y una concesión de 60 segundos. Una ejecución simultánea no reclama esa fila. Tras una caída puede recuperarse la concesión vencida conservando clave y cuerpo. Los resultados de un intento anterior no sobrescriben un intento posterior.
-
-Resend conserva claves durante **24 horas**. Por ello la aplicación deja de reintentar a las **23 horas desde el primer intento**, con margen de seguridad. Tras cinco intentos también requiere revisión. No se puede garantizar entrega exactamente una vez más allá de la ventana del proveedor: una respuesta perdida puede haber sido aceptada. Nunca generar automáticamente otra clave ni borrar/recrear el evento para "forzar" un envío. [Idempotencia de Resend](https://resend.com/docs/dashboard/emails/idempotency-keys).
-
-## Ejecución en Netlify
-
-`netlify/functions/owner-order-email.mts` declara una ejecución por minuto, procesa una fila y usa un límite de ocho segundos por solicitud al proveedor. No necesita un proceso persistente ni expone una ruta pública de disparo. Solo permite envío con `CONTEXT=production` y `DEPLOYMENT_PLATFORM=netlify`. Previews y desarrollo local no envían.
-
-Netlify ejecuta las funciones programadas en despliegues publicados; las vistas previas no disparan el cron automáticamente. El cron usa UTC y la ejecución tiene un límite de 30 segundos. El operador debe comprobar el empaquetado del módulo, su programación y las ejecuciones en el sitio autorizado. Esta implementación se validó localmente; eso no demuestra que la programación ya esté desplegada. [Funciones programadas de Netlify](https://docs.netlify.com/build/functions/scheduled-functions/).
-
-## Activación pendiente
-
-Se mantienen `COMMERCIAL_ORDERS_ENABLED=false`, `EMAIL_NOTIFICATIONS_ENABLED=false`, `EMAIL_PROVIDER_READY=false` y `EMAIL_TEST_CONFIRMED=false`. La configuración real requiere autorización expresa del dueño y del operador:
-
-1. Dirección destinataria aprobada por el dueño (`EMAIL_OWNER_TO`); la aplicación no la deduce.
-2. Cuenta del proveedor, dominio propio verificado, remitente (`EMAIL_FROM`) y clave (`RESEND_API_KEY`).
-3. Origen HTTPS aprobado para el panel (`EMAIL_ADMIN_ORIGIN`, solo origen, sin rutas ni parámetros).
-4. Prueba controlada autorizada que confirme recepción, enlace administrativo con ingreso requerido, formato y tratamiento de fallos. La prueba con fetch simulado no autoriza marcar esta prueba real como completada.
-5. `EMAIL_PROVIDER=resend`, `EMAIL_SEND_AFTER` con zona horaria y fecha de activación explícita. Las filas anteriores a esa fecha se bloquean; no se reenvía automáticamente el historial acumulado.
-6. Variables en el ámbito **Functions** de Netlify; `netlify.toml` no proporciona secretos de ejecución. Comprobar migraciones y almacenamiento antes de habilitar pedidos y después habilitar las banderas de correo con autorización.
-
-Las variables de ejemplo están en `.env.example`; no copiarlas como credenciales reales. Cambiar la fecha de corte no es una herramienta para reintentar eventos anteriores sin una revisión operativa.
-
-## Diagnóstico desde el pedido
-
-Las notificaciones del detalle administrativo distinguen el canal por `eventType`. Para correo:
-
-- `QUEUED/PENDING`: pendiente de procesamiento o de un reintento; si el servicio está deshabilitado no sale del servidor.
-- `SENDING`: intento con concesión vigente.
-- `ACCEPTED/SENT`: aceptado por la API del proveedor; **no demuestra llegada a la bandeja ni lectura**. `sentAt` no se usa para afirmar entrega.
-- `EMAIL_RATE_LIMITED` o `EMAIL_PROVIDER_UNAVAILABLE`: se reintenta con espera exponencial de 1, 2, 4 y 8 minutos, hasta cinco intentos.
-- `EMAIL_PROVIDER_REJECTED/FAILED`: rechazo definitivo; comprobar cuenta, remitente, cuota y configuración en el proveedor. No se almacenan mensajes crudos del proveedor.
-- `EMAIL_IDEMPOTENCY_EXPIRED`, `EMAIL_RETRY_LIMIT` o `EMAIL_CONFIGURATION_CHANGED` con `UNKNOWN/BLOCKED`: comprobar el registro del proveedor y el panel antes de una intervención manual; un envío anterior podría haber sido aceptado.
-- `EMAIL_BEFORE_ACTIVATION`: fila fuera de la ventana aprobada; no se envía.
-
-El proveedor puede aceptar un correo y luego rebotarlo o clasificarlo como spam. Este alcance no implementa webhooks de entrega/rebote: revisar el panel de Resend para diagnosticarlo. El dueño debe revisar pedidos nuevos en `/admin` aunque no haya recibido un correo ni WhatsApp. Ningún fallo de notificación elimina un pedido, cambia su estado, verifica un pago o confirma el envío del mensaje del cliente.
+[Procedimiento de migración y rollback](despliegue-owner-settings.md)

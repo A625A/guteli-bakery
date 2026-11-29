@@ -1,6 +1,7 @@
 import { access, constants, lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import journal from '../../../drizzle/meta/_journal.json';
+import { OWNER_EMAIL_SETTINGS_ID } from '@/server/notifications/email-destination';
 import { privateHeaders } from '@/server/privacy/headers';
 import { isNetlify } from '@/server/config/platform';
 import { NetlifyObjectStorage } from '@/server/storage/netlify-storage';
@@ -25,6 +26,14 @@ export async function GET() {
       text: 'select 1 from operational_checks limit 1',
       ...{ query_timeout: 1000 },
     });
+    const emailQuery = {
+      text: `select has_table_privilege(current_user, 'public.owner_email_settings', 'UPDATE') as writable
+             from public.owner_email_settings where id = $1`,
+      values: [OWNER_EMAIL_SETTINGS_ID],
+      query_timeout: 1000,
+    };
+    const email = await pool.query(emailQuery);
+    if (email.rows[0]?.writable !== true) throw new Error();
     if (isNetlify() || process.env.STORAGE_PROVIDER === 'netlify-blobs') {
       if (
         process.env.STORAGE_PROVIDER !== 'netlify-blobs' ||

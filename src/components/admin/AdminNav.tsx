@@ -15,7 +15,11 @@ export function AdminNav({ role }: { role: 'OWNER' | 'ADMIN' }) {
   const [open, setOpen] = useState(false);
   const visibleLinks =
     role === 'OWNER'
-      ? [...links, ['/admin/users', 'Usuarios', '♙'] as const]
+      ? [
+          ...links,
+          ['/admin/users', 'Usuarios', '♙'] as const,
+          ['/admin/settings', 'Configuración', '⚙'] as const,
+        ]
       : links;
   return (
     <>

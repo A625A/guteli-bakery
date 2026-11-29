@@ -65,4 +65,5 @@ jobs:
           WHATSAPP_WEBHOOKS_ENABLED: 'false'
           EMAIL_NOTIFICATIONS_ENABLED: 'false'
           EMAIL_PROVIDER_READY: 'false'
+          EMAIL_SETTINGS_TEST_ENABLED: 'false'
           EMAIL_TEST_CONFIRMED: 'false'

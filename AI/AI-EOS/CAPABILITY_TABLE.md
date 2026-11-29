@@ -91,3 +91,13 @@ Availability is session-specific and must be rechecked before use.
 | `superpowers:finishing-a-development-branch` | Yes | Yes | Preserve the verified candidate at the user’s visual-approval gate | Detected the named repository-owned worktree and `main` base. The branch and worktree are retained; no merge, push, tag, cleanup, or deployment is performed before approval. |
 | `accessibility-basic-check` | Yes | Yes | Apply the proportional accessibility workflow to the changed customer UI | Checked text alternatives, keyboard/focus behavior, form labels/errors, target sizes, reduced motion, overflow, and key token contrast pairs. No high-risk issue was found; no WCAG conformance claim is made. |
 | `obsidian-markdown` | Yes | Yes | Synchronize authorized Phase 2 project memory without breaking Obsidian structure | Updated Current State, Decisions, Session Log, Testing, and project home while preserving frontmatter, callouts, and existing wikilinks. |
+
+## FINAL PHASE 02
+
+| Capacidad | Herramienta comprobada | Uso |
+| --- | --- | --- |
+| Ejecución | Node 22.23.5 y npm 10.9.2 | Compilación, chequeos y pruebas del repositorio |
+| Persistencia | PostgreSQL 17 local desechable, Drizzle | Journal, permisos efectivos y concurrencia del outbox |
+| Navegador | Playwright y Chromium | Flujos OWNER, escritorio, móvil, teclado y previews |
+| Transporte | Adaptador Resend con transporte simulado | Verificación y pruebas con buzones ficticios |
+| Revisión | Revisor independiente de solo lectura | Seguridad de autorización, cutover y outbox |

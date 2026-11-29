@@ -1,40 +1,69 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { commercialOrdersEnabled } from '../config/commerce';
 
-const address = z
-  .email()
-  .max(254)
-  .refine((value) => !/[\r\n]/.test(value));
-const schema = z.object({
-  EMAIL_NOTIFICATIONS_ENABLED: z.literal('true'),
+export const emailAddress = z.string().trim().max(254).pipe(z.email());
+
+const providerSchema = z.object({
+  DEPLOYMENT_PLATFORM: z.literal('netlify'),
   EMAIL_PROVIDER_READY: z.literal('true'),
-  EMAIL_TEST_CONFIRMED: z.literal('true'),
   EMAIL_PROVIDER: z.literal('resend'),
-  RESEND_API_KEY: z.string().min(24).max(512),
-  EMAIL_FROM: address.refine(
+  RESEND_API_KEY: z.string().regex(/^re_[a-zA-Z0-9_-]{21,509}$/),
+  EMAIL_FROM: emailAddress.refine(
     (value) => !value.toLowerCase().endsWith('@resend.dev'),
   ),
-  EMAIL_OWNER_TO: address,
+});
+const orderSchema = z.object({
+  EMAIL_NOTIFICATIONS_ENABLED: z.literal('true'),
+  EMAIL_TEST_CONFIRMED: z.literal('true'),
   EMAIL_ADMIN_ORIGIN: z.url().refine((value) => {
     const url = new URL(value);
     return (
       url.protocol === 'https:' &&
-      url.pathname === '/' &&
-      !url.username &&
-      !url.password &&
-      !url.search &&
-      !url.hash
+      (value === url.origin || value === url.origin + '/')
     );
   }),
   EMAIL_SEND_AFTER: z.iso.datetime({ offset: true }),
 });
-export type EmailSettings = z.infer<typeof schema>;
+export type EmailProviderSettings = z.infer<typeof providerSchema>;
+export type EmailSettings = EmailProviderSettings & z.infer<typeof orderSchema>;
 
-/** Explicit owner/provider readiness gates. Never infers addresses or enables delivery. */
+// Next inlines this value from the build's Netlify context. The scheduled
+// function supplies the context of its published deploy from the platform.
+function nextDeployContext(env: Record<string, string | undefined>) {
+  return env === process.env
+    ? process.env.GUTELI_DEPLOY_CONTEXT
+    : env.GUTELI_DEPLOY_CONTEXT;
+}
+
+/** Shared provider readiness. Each sending path also has its own authorization. */
+export function readEmailProviderSettings(
+  env: Record<string, string | undefined> = process.env,
+  deployContext = nextDeployContext(env),
+): EmailProviderSettings | null {
+  if (deployContext !== 'production') return null;
+  const parsed = providerSchema.safeParse(env);
+  return parsed.success ? parsed.data : null;
+}
+
 export function readEmailSettings(
   env: Record<string, string | undefined> = process.env,
+  deployContext = nextDeployContext(env),
 ): EmailSettings | null {
   if (!commercialOrdersEnabled(env)) return null;
-  const parsed = schema.safeParse(env);
-  return parsed.success ? parsed.data : null;
+  const provider = readEmailProviderSettings(env, deployContext);
+  const order = orderSchema.safeParse(env);
+  return provider && order.success ? { ...provider, ...order.data } : null;
+}
+
+export function emailProviderFingerprint(settings: EmailProviderSettings) {
+  return createHash('sha256')
+    .update(
+      JSON.stringify([
+        settings.EMAIL_PROVIDER,
+        settings.EMAIL_FROM,
+        settings.RESEND_API_KEY,
+      ]),
+    )
+    .digest('hex');
 }
