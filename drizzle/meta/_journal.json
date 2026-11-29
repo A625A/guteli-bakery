@@ -127,6 +127,13 @@
       "when": 1794204109928,
       "tag": "0017_fixed_zeigeist",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1794456224795,
+      "tag": "0018_admin_trusted_devices",
+      "breakpoints": true
     }
   ]
 }

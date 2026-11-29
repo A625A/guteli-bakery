@@ -23,8 +23,13 @@ export function assertRecentReauthentication(
     );
   }
 
-  const ageMilliseconds = now.getTime() - actor.mfaVerifiedAt.getTime();
-  if (ageMilliseconds < 0 || ageMilliseconds > maxAgeSeconds * 1_000) {
+  const ageMilliseconds =
+    now.getTime() - (actor.mfaVerifiedAt?.getTime() ?? NaN);
+  if (
+    !Number.isFinite(ageMilliseconds) ||
+    ageMilliseconds < 0 ||
+    ageMilliseconds > maxAgeSeconds * 1_000
+  ) {
     throw new AuthorizationError('REAUTHENTICATION_REQUIRED');
   }
   return actor;

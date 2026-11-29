@@ -61,6 +61,8 @@ import AdminOrdersPage from '@/app/admin/orders/page';
 import AdminPage from '@/app/admin/page';
 import AdminProductPage from '@/app/admin/products/[id]/page';
 import AdminProductsPage from '@/app/admin/products/page';
+import SecurityPage from '@/app/admin/security/page';
+import { POST as REVOKE_ACCESS } from '@/app/api/admin/security/route';
 import AdminUsersPage from '@/app/admin/users/page';
 import VerifyMfaPage from '@/app/admin/verify-mfa/page';
 
@@ -635,6 +637,18 @@ function routeMatrix(headersFor: () => Headers): MatrixRoute[] {
         ),
     },
     {
+      name: 'POST /api/admin/security',
+      mutation: true,
+      allowedStatus: 200,
+      call: () =>
+        REVOKE_ACCESS(
+          jsonRequest('/api/admin/security', 'POST', headersFor(), {
+            action: 'revoke-session',
+            id: missingId,
+          }),
+        ),
+    },
+    {
       name: 'GET /api/admin/users',
       mutation: false,
       allowedStatus: 200,
@@ -736,6 +750,11 @@ const operationalPages: readonly PageLoader[] = [
     name: 'GET /admin/categories',
     allowedOutcome: 'render',
     call: () => AdminCategoriesPage({ searchParams: Promise.resolve({}) }),
+  },
+  {
+    name: 'GET /admin/security',
+    allowedOutcome: 'render',
+    call: SecurityPage,
   },
   {
     name: 'GET /admin/users',

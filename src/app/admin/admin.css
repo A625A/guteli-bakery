@@ -509,6 +509,17 @@
   width: 100%;
   margin: 0;
 }
+.admin-security-list {
+  padding: 0;
+  list-style: none;
+}
+.admin-security-list li {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--admin-border);
+}
 .admin-shell .admin-auth-card form,
 .admin-shell .admin-auth-card fieldset {
   display: grid;

@@ -120,6 +120,20 @@ async function main() {
       `INSERT INTO account(issuer,account_id,provider_id,user_id,password,updated_at) VALUES ('synthetic',$1::text,'credential',$1::uuid,'synthetic-password-hash',now())`,
       [owner],
     );
+    const device = (
+      await client.query(
+        "INSERT INTO admin_trusted_device(user_id,identifier,cookie_digest,expires_at) VALUES ($1,'trust-device-synthetic',$2,now()+interval '30 days') RETURNING id",
+        [owner, 'c'.repeat(64)],
+      )
+    ).rows[0].id;
+    await client.query(
+      "INSERT INTO verification(identifier,value,expires_at) VALUES ('trust-device-synthetic',$1,now()+interval '30 days')",
+      [owner],
+    );
+    await client.query(
+      "INSERT INTO session(user_id,token,updated_at,expires_at,mfa_verified_at,persistent,trusted_device_id) VALUES ($1,'synthetic-backup-session',now(),now()+interval '7 days',now(),true,$2)",
+      [owner, device],
+    );
     const order = (
       await client.query(
         `INSERT INTO orders(public_id,customer_name,phone,fulfillment,requested_date,subtotal_minor,shipping_minor,total_minor,receipt_token_hash,payment_method)
@@ -216,6 +230,7 @@ async function main() {
         'all table data fingerprints equal',
         'migration history equal',
         'application account and MFA bytes preserved',
+        'persistent session and trusted device rows preserved',
         'pending outbox preserved without executing workers',
         'image keys metadata and bytes equal',
         'source unchanged',

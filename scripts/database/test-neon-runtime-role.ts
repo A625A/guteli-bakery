@@ -68,7 +68,7 @@ export async function runNeonRuntimeRoleTest() {
     const journal = JSON.parse(
       await readFile(join(process.cwd(), 'drizzle/meta/_journal.json'), 'utf8'),
     ) as { entries: { tag: string; when: number }[] };
-    assert.equal(journal.entries.length, 18);
+    assert.equal(journal.entries.length, 19);
     const previous = join(directory, 'previous-migrations');
     await mkdir(join(previous, 'meta'), { recursive: true });
     await writeFile(
@@ -117,13 +117,13 @@ export async function runNeonRuntimeRoleTest() {
     await migrate(database, {
       migrationsFolder: join(process.cwd(), 'drizzle'),
     });
-    await verifyJournal(18);
+    await verifyJournal(19);
     await migrate(database, {
       migrationsFolder: join(process.cwd(), 'drizzle'),
     });
-    await verifyJournal(18);
+    await verifyJournal(19);
     evidence.afterUpgrade = {
-      migrationCount: 18,
+      migrationCount: 19,
       hashesVerified: true,
       repeatedMigrationUnchanged: true,
     };

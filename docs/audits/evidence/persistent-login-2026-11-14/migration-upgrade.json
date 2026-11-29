@@ -1,0 +1,12 @@
+{
+  "result": "PASS",
+  "scope": "Local PostgreSQL 17 disposable database guteli_upgrade_final_test",
+  "before": 18,
+  "after": 19,
+  "oldSessionExpiresAtUnchanged": true,
+  "oldSessionMfaVerifiedAtUnchanged": true,
+  "oldSessionPersistent": false,
+  "oldSessionTrustedDeviceId": null,
+  "secondMigrationUnchanged": true,
+  "productionMigrationApplied": false
+}

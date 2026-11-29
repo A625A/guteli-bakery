@@ -22,7 +22,13 @@ import { getAdminSessionAccess } from '@/server/auth/admin-page-access';
 import { auth } from '@/server/auth/auth';
 import { provisionOwner } from '@/server/auth/provision-owner';
 
-import { session, twoFactor, user, verification } from '@/server/db/schema';
+import {
+  adminTrustedDevice,
+  session,
+  twoFactor,
+  user,
+  verification,
+} from '@/server/db/schema';
 import { requireTestDatabaseUrl } from '@/test/database-url';
 
 const databaseUrl = requireTestDatabaseUrl(
@@ -176,35 +182,63 @@ describe('adversarial authentication HTTP boundary', () => {
     }
   });
 
-  it.each(['two-factor/verify-totp', 'two-factor/verify-backup-code'])(
-    'rejects remembered-device requests at %s before consuming the challenge or factor',
-    async (path) => {
-      const enrolled = await enrollOwner();
-      const challenge = await challengeFor(enrolled);
-      const code = path.endsWith('verify-totp')
-        ? (await auth.api.generateTOTP({ body: { secret: enrolled.secret } }))
-            .code
-        : enrolled.backupCodes[0];
-      const rejected = await authPost(
-        path,
-        { code, trustDevice: true },
-        challenge,
-      );
-      expect(rejected.status).toBe(403);
-      expect(await rejected.json()).toMatchObject({
-        code: 'AUTH_OPERATION_NOT_ALLOWED',
-      });
-      expect(
-        (await db.select().from(verification)).some((row) =>
-          row.identifier.startsWith('trust-device-'),
-        ),
-      ).toBe(false);
-      expect((await authPost(path, { code }, challenge)).status).toBe(200);
-      await expect(
-        getAdminSessionAccess(new Headers({ cookie: challenge.header() })),
-      ).resolves.toMatchObject({ policy: 'ALLOWED' });
-    },
-  );
+  it('rejects remembered-device recovery before consuming the challenge or backup code', async () => {
+    const enrolled = await enrollOwner();
+    const challenge = await challengeFor(enrolled);
+    const path = 'two-factor/verify-backup-code';
+    const code = enrolled.backupCodes[0];
+    const rejected = await authPost(
+      path,
+      { code, trustDevice: true },
+      challenge,
+    );
+    expect(rejected.status).toBe(403);
+    expect(await rejected.json()).toMatchObject({
+      code: 'AUTH_OPERATION_NOT_ALLOWED',
+    });
+    expect(
+      (await db.select().from(verification)).some((row) =>
+        row.identifier.startsWith('trust-device-'),
+      ),
+    ).toBe(false);
+    expect((await authPost(path, { code }, challenge)).status).toBe(200);
+    await expect(
+      getAdminSessionAccess(new Headers({ cookie: challenge.header() })),
+    ).resolves.toMatchObject({ policy: 'ALLOWED' });
+  });
+
+  it('issues explicitly requested device trust only after a valid TOTP challenge', async () => {
+    const enrolled = await enrollOwner();
+    const challenge = await challengeFor(enrolled);
+    const rejected = await authPost(
+      'two-factor/verify-totp',
+      { code: 'invalid-totp', trustDevice: true },
+      challenge,
+    );
+    expect(rejected.status).toBeGreaterThanOrEqual(400);
+    expect(await db.select().from(adminTrustedDevice)).toHaveLength(0);
+    expect(
+      (await db.select().from(verification)).some(({ identifier }) =>
+        identifier.startsWith('trust-device-'),
+      ),
+    ).toBe(false);
+    const code = await auth.api.generateTOTP({
+      body: { secret: enrolled.secret },
+    });
+    expect(
+      (
+        await authPost(
+          'two-factor/verify-totp',
+          { ...code, trustDevice: true },
+          challenge,
+        )
+      ).status,
+    ).toBe(200);
+    expect(await db.select().from(adminTrustedDevice)).toHaveLength(1);
+    await expect(
+      getAdminSessionAccess(new Headers({ cookie: challenge.header() })),
+    ).resolves.toMatchObject({ policy: 'ALLOWED' });
+  });
 
   it('requires a fresh challenge even when a valid legacy trust cookie is presented', async () => {
     const enrolled = await enrollOwner();

@@ -7,7 +7,7 @@ import { useState } from 'react';
 
 import type { AdminUserDto } from '@/server/auth/admin-users';
 
-import { adminAuthClient } from './auth-client';
+import { SecurityStepUp } from './SecurityStepUp';
 
 type AdminUserList = Readonly<{
   users: readonly AdminUserDto[];
@@ -115,13 +115,6 @@ export function AdminUserForm({
     }
   }
 
-  async function restartAuthentication() {
-    setPending(true);
-    await adminAuthClient.signOut();
-    router.replace('/admin/login');
-    router.refresh();
-  }
-
   return (
     <>
       <details className="admin-panel">
@@ -166,15 +159,7 @@ export function AdminUserForm({
       ) : null}
 
       {message ? <p role="alert">{message}</p> : null}
-      {reauthenticationRequired ? (
-        <button
-          disabled={pending}
-          onClick={restartAuthentication}
-          type="button"
-        >
-          Volver a iniciar sesión
-        </button>
-      ) : null}
+      {reauthenticationRequired ? <SecurityStepUp /> : null}
 
       <section aria-labelledby="admin-users-title">
         <h2 id="admin-users-title">Cuentas administrativas</h2>

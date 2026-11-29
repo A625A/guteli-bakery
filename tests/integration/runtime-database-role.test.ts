@@ -45,6 +45,8 @@ runtimeUrl.password = '';
 const runtime = new Pool({ connectionString: runtimeUrl.href });
 const database = drizzle({ client: runtime });
 let ownerHeaders: Headers;
+let trustedLoginHeaders: Headers;
+let confirmIdentity: () => Promise<void>;
 
 suite('least privilege runtime login', () => {
   beforeAll(async () => {
@@ -245,14 +247,18 @@ suite('least privilege runtime login', () => {
       ).status,
     ).toBe(200);
     expect((await post('sign-out', {})).status).toBe(200);
-    const signin = await post('sign-in/email', { email, password });
+    const signin = await post('sign-in/email', {
+      email,
+      password,
+      rememberMe: true,
+    });
     expect(await signin.json()).toMatchObject({ twoFactorRedirect: true });
     expect(
       (
-        await post(
-          'two-factor/verify-totp',
-          await auth.api.generateTOTP({ body: { secret } }),
-        )
+        await post('two-factor/verify-totp', {
+          ...(await auth.api.generateTOTP({ body: { secret } })),
+          trustDevice: true,
+        })
       ).status,
     ).toBe(200);
     expect((await post('revoke-other-sessions', {})).status).toBe(200);
@@ -268,6 +274,26 @@ suite('least privilege runtime login', () => {
       randomUUID(),
     );
     expect(admin).toBeTruthy();
+    expect((await post('sign-out', {})).status).toBe(200);
+    const recognized = await post('sign-in/email', {
+      email,
+      password,
+      rememberMe: true,
+    });
+    expect(recognized.status).toBe(200);
+    expect(await recognized.json()).toHaveProperty('user.id');
+    trustedLoginHeaders = headers();
+    confirmIdentity = async () => {
+      expect(
+        (
+          await post(
+            'two-factor/verify-totp',
+            await auth.api.generateTOTP({ body: { secret } }),
+          )
+        ).status,
+      ).toBe(200);
+      ownerHeaders = headers();
+    };
   });
 
   it('runs catalog, order creation, manual payment, outbox and audit operations as the restricted login', async () => {
@@ -340,20 +366,31 @@ suite('least privilege runtime login', () => {
       .select()
       .from(orders)
       .where(eq(orders.id, order.id));
+    const payment = {
+      kind: 'VERIFIED',
+      amountMinor: 2000,
+      currency: 'GTQ',
+      paymentMethod: 'BANK_TRANSFER',
+      expectedVersion: current.version,
+      revisionId: review!.revisionId!,
+      idempotencyKey: randomUUID(),
+      confirmation: true,
+      evidence: 'BANK_FUNDS_RECEIVED',
+      note: '',
+    } as const;
+    await expect(
+      recordManualPayment(
+        order.publicId,
+        payment,
+        trustedLoginHeaders,
+        randomUUID(),
+      ),
+    ).rejects.toMatchObject({ code: 'REAUTHENTICATION_REQUIRED' });
+    expect(await database.select().from(orderPaymentEvents)).toHaveLength(0);
+    await confirmIdentity();
     const result = await recordManualPayment(
       order.publicId,
-      {
-        kind: 'VERIFIED',
-        amountMinor: 2000,
-        currency: 'GTQ',
-        paymentMethod: 'BANK_TRANSFER',
-        expectedVersion: current.version,
-        revisionId: review!.revisionId!,
-        idempotencyKey: randomUUID(),
-        confirmation: true,
-        evidence: 'BANK_FUNDS_RECEIVED',
-        note: '',
-      },
+      payment,
       ownerHeaders,
       randomUUID(),
     );

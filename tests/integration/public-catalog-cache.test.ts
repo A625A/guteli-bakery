@@ -37,6 +37,7 @@ vi.mock('next/cache', async (original) => ({
 }));
 
 import { eq } from 'drizzle-orm';
+import { addCalendarDays, getMinimumOrderDate } from '@/lib/date';
 import { POST as createCategory } from '@/app/api/admin/categories/route';
 import { PATCH as patchCategory } from '@/app/api/admin/categories/[id]/route';
 import { POST as createProduct } from '@/app/api/admin/products/route';
@@ -281,7 +282,7 @@ describe('public cached catalog mutation boundaries', () => {
       .update(products)
       .set({ priceMinor: 1200 })
       .where(eq(products.id, item.id));
-    const clock = new Date('2026-11-11T12:00:00.000Z');
+    const clock = new Date();
     const post = createPostOrderHandler({
       database: db,
       now: () => clock,
@@ -306,7 +307,7 @@ describe('public cached catalog mutation boundaries', () => {
             phone: '+502 5555-5555',
             fulfillment: 'pickup',
             paymentMethod: 'BANK_TRANSFER',
-            requestedDate: '2026-11-14',
+            requestedDate: addCalendarDays(getMinimumOrderDate(clock), 1),
             items: [{ productId: item.id, quantity: 1 }],
           }),
         }),

@@ -5,10 +5,15 @@ import { useRouter } from 'next/navigation';
 
 import { adminAuthClient } from './auth-client';
 
-export function MfaChallenge() {
+export function MfaChallenge({
+  activeSession = false,
+}: {
+  activeSession?: boolean;
+}) {
   const router = useRouter();
   const [code, setCode] = useState('');
   const [backupCode, setBackupCode] = useState('');
+  const [trustDevice, setTrustDevice] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -32,7 +37,12 @@ export function MfaChallenge() {
 
   function verifyTotp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    return complete(() => adminAuthClient.twoFactor.verifyTotp({ code }));
+    return complete(() =>
+      adminAuthClient.twoFactor.verifyTotp({
+        code,
+        trustDevice: !activeSession && trustDevice,
+      }),
+    );
   }
 
   function verifyBackupCode(event: FormEvent<HTMLFormElement>) {
@@ -45,7 +55,11 @@ export function MfaChallenge() {
   return (
     <section className="admin-auth-card" aria-labelledby="mfa-challenge-title">
       <h1 id="mfa-challenge-title">Verifica tu autenticador</h1>
-      <p>Introduce un código de tu autenticador o un código de recuperación.</p>
+      <p>
+        {activeSession
+          ? 'Introduce un código de tu autenticador para seguir usando el panel.'
+          : 'Introduce un código de tu autenticador o un código de recuperación.'}
+      </p>
       <form onSubmit={verifyTotp}>
         <label>
           Código de verificación
@@ -57,24 +71,36 @@ export function MfaChallenge() {
             value={code}
           />
         </label>
+        {!activeSession && (
+          <label>
+            <input
+              type="checkbox"
+              checked={trustDevice}
+              onChange={(event) => setTrustDevice(event.target.checked)}
+            />
+            Recordar este dispositivo durante 30 días
+          </label>
+        )}
         <button disabled={pending} type="submit">
           Verificar código
         </button>
       </form>
-      <form onSubmit={verifyBackupCode}>
-        <label>
-          Código de recuperación
-          <input
-            autoComplete="one-time-code"
-            onChange={(event) => setBackupCode(event.target.value)}
-            required
-            value={backupCode}
-          />
-        </label>
-        <button disabled={pending} type="submit">
-          Recuperar acceso
-        </button>
-      </form>
+      {!activeSession && (
+        <form onSubmit={verifyBackupCode}>
+          <label>
+            Código de recuperación
+            <input
+              autoComplete="one-time-code"
+              onChange={(event) => setBackupCode(event.target.value)}
+              required
+              value={backupCode}
+            />
+          </label>
+          <button disabled={pending} type="submit">
+            Recuperar acceso
+          </button>
+        </form>
+      )}
       {message ? <p role="alert">{message}</p> : null}
     </section>
   );

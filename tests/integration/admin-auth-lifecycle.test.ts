@@ -375,7 +375,13 @@ describe('real Better Auth admin lifecycle', () => {
     ).toBe(200);
     const sessions = await authGet('list-sessions', jar);
     expect(sessions.status).toBe(200);
-    expect(await sessions.json()).toHaveLength(1);
+    const listedSessions = (await sessions.json()) as Record<string, unknown>[];
+    expect(listedSessions).toHaveLength(1);
+    expect(Object.keys(listedSessions[0]).sort()).toEqual(
+      ['id', 'createdAt', 'expiresAt', 'userAgent'].sort(),
+    );
+    const [storedSession] = await db.select().from(session);
+    expect(JSON.stringify(listedSessions)).not.toContain(storedSession.token);
     const deletion = await authPost('delete-user', { password }, jar);
     expect(deletion.status).toBe(403);
     expect(await deletion.json()).toMatchObject({

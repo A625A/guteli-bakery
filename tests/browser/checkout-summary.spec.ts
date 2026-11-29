@@ -72,7 +72,10 @@ async function order(
   await page
     .getByRole('button', { name: 'Enviar pedido', exact: true })
     .click();
-  await expect(page).toHaveURL(/\/order\/confirmation\//);
+  // The first local navigation also compiles the confirmation route.
+  await expect(page).toHaveURL(/\/order\/confirmation\//, {
+    timeout: 15_000,
+  });
 }
 for (const viewport of [
   { name: 'desktop', width: 1280, height: 800 },

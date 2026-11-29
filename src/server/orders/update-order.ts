@@ -1,18 +1,13 @@
 import 'server-only';
 
-import { and, eq, gt, inArray } from 'drizzle-orm';
+import { revalidateActorAfterLock as revalidateAdminActorAfterOrderLock } from '@/server/auth/revalidate-actor';
+export { revalidateAdminActorAfterOrderLock };
 
-import {
-  AuthorizationError,
-  requireAdmin,
-  type AuthorizedActor,
-} from '@/server/auth/authorize';
+import { requireAdmin } from '@/server/auth/authorize';
 import { assertRecentReauthentication } from '@/server/auth/reauth';
 import { db } from '@/server/db/client';
-import { session, user } from '@/server/db/schema';
 import type { OrderStatus } from '@/domain/order-state';
 import { requireTrustedMutationOrigin } from '@/server/security/origin';
-import type { OrdersTransaction } from './types';
 
 import {
   insertAdminOrderAudit,
@@ -71,42 +66,6 @@ export function allowedOrderTransitions(
       : ['OUT_FOR_DELIVERY', 'CANCELLED'];
   }
   return ['COMPLETED', 'CANCELLED'];
-}
-
-/** Rechecks the live account/session after the order row lock has been won. */
-export async function revalidateAdminActorAfterOrderLock(
-  transaction: OrdersTransaction,
-  actor: AuthorizedActor,
-) {
-  const now = new Date();
-  const [current] = await transaction
-    .select({
-      role: user.role,
-      mfaVerifiedAt: session.mfaVerifiedAt,
-    })
-    .from(user)
-    .innerJoin(
-      session,
-      and(eq(session.id, actor.sessionId), eq(session.userId, user.id)),
-    )
-    .where(
-      and(
-        eq(user.id, actor.userId),
-        eq(user.active, true),
-        inArray(user.role, ['OWNER', 'ADMIN']),
-        gt(session.expiresAt, now),
-      ),
-    )
-    .limit(1);
-  if (!current?.mfaVerifiedAt) throw new AuthorizationError('FORBIDDEN');
-  return {
-    actor: {
-      ...actor,
-      role: current.role,
-      mfaVerifiedAt: current.mfaVerifiedAt,
-    } satisfies AuthorizedActor,
-    now,
-  } as const;
 }
 
 export async function updateOrderStatus(

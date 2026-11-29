@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { requestTrustDigest, validSessionDevice } from './trusted-device';
 import { deleteSessionCookie } from 'better-auth/cookies';
 import type { BetterAuthPlugin } from 'better-auth';
 
@@ -47,6 +48,7 @@ function deniedForState(state: AdminAuthSessionState) {
     case 'MFA_VERIFIED':
       return operationNotAllowed();
     case 'UNAUTHENTICATED_OR_MFA_CHALLENGE':
+    case 'PERSISTENT_MFA_REQUIRED':
     case 'MFA_REQUIRED':
     case 'ACCOUNT_INACTIVE':
     case 'SETUP_CREDENTIAL_EXPIRED':
@@ -79,13 +81,22 @@ export function adminSessionPolicyPlugin(): BetterAuthPlugin {
 
             const current =
               await ctx.context.internalAdapter.findSession(token);
-            if (!current) {
+            if (!current || current.session.expiresAt <= new Date()) {
               deleteSessionCookie(ctx);
               const state = 'UNAUTHENTICATED_OR_MFA_CHALLENGE';
               if (isAdminAuthPathAllowed(state, path)) return;
               throw deniedForState(state);
             }
 
+            const deviceId = current.session.trustedDeviceId as string | null;
+            const deviceValid = await validSessionDevice(
+              current.user.id,
+              deviceId,
+              requestTrustDigest(
+                ctx.headers,
+                ctx.context.createAuthCookie('trust_device').name,
+              ),
+            );
             const state = getAdminAuthSessionState({
               active: current.user.active,
               role: current.user.role,
@@ -93,6 +104,8 @@ export function adminSessionPolicyPlugin(): BetterAuthPlugin {
               mustChangePassword: current.user.mustChangePassword,
               setupCredentialExpiresAt: current.user.setupCredentialExpiresAt,
               mfaVerifiedAt: current.session.mfaVerifiedAt,
+              trustedDeviceValid: deviceValid,
+              persistent: current.session.persistent === true,
             });
             if (
               state === 'ACCOUNT_INACTIVE' ||
@@ -110,8 +123,44 @@ export function adminSessionPolicyPlugin(): BetterAuthPlugin {
               deleteSessionCookie(ctx);
             }
 
+            if (
+              state === 'MFA_VERIFIED' &&
+              [
+                '/change-password',
+                '/revoke-session',
+                '/revoke-sessions',
+                '/revoke-other-sessions',
+                '/update-user',
+                '/update-session',
+              ].includes(path)
+            ) {
+              const stamp = current.session.mfaVerifiedAt as Date | null;
+              const age = stamp ? Date.now() - stamp.getTime() : Number.NaN;
+              if (!Number.isFinite(age) || age < 0 || age > 600_000)
+                throw new APIError('FORBIDDEN', {
+                  code: 'REAUTHENTICATION_REQUIRED',
+                  message: 'Confirma tu identidad con un código reciente.',
+                });
+            }
             if (isAdminAuthPathAllowed(state, path)) return;
             throw deniedForState(state);
+          }),
+        },
+      ],
+      after: [
+        {
+          matcher: (ctx) => ctx.path === '/list-sessions',
+          handler: createAuthMiddleware(async (ctx) => {
+            const rows: unknown = ctx.context.returned;
+            if (Array.isArray(rows))
+              return ctx.json(
+                rows.map(({ id, createdAt, expiresAt, userAgent }) => ({
+                  id,
+                  createdAt,
+                  expiresAt,
+                  userAgent,
+                })),
+              );
           }),
         },
       ],

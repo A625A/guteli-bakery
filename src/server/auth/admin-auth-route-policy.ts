@@ -6,13 +6,18 @@ export type AdminAuthSessionState =
   | 'UNAUTHENTICATED_OR_MFA_CHALLENGE'
   | 'PASSWORD_CHANGE_REQUIRED'
   | 'MFA_ENROLLMENT_REQUIRED'
+  | 'PERSISTENT_MFA_REQUIRED'
   | 'MFA_REQUIRED'
   | 'MFA_VERIFIED'
   | 'ACCOUNT_INACTIVE'
   | 'SETUP_CREDENTIAL_EXPIRED';
 
 type StoredAdminSession = AdminAccessUser &
-  Readonly<{ mfaVerifiedAt: Date | null }>;
+  Readonly<{
+    mfaVerifiedAt: Date | null;
+    trustedDeviceValid?: boolean;
+    persistent?: boolean;
+  }>;
 
 const UNAUTHENTICATED = 'UNAUTHENTICATED_OR_MFA_CHALLENGE';
 const PASSWORD_CHANGE = 'PASSWORD_CHANGE_REQUIRED';
@@ -25,12 +30,14 @@ const SETUP_EXPIRED = 'SETUP_CREDENTIAL_EXPIRED';
 const NEVER: readonly AdminAuthSessionState[] = [];
 const PUBLIC: readonly AdminAuthSessionState[] = [UNAUTHENTICATED];
 const CURRENT_SESSION: readonly AdminAuthSessionState[] = [
+  'PERSISTENT_MFA_REQUIRED',
   UNAUTHENTICATED,
   PASSWORD_CHANGE,
   MFA_ENROLLMENT,
   MFA_VERIFIED,
 ];
 const CURRENT_LOGOUT: readonly AdminAuthSessionState[] = [
+  'PERSISTENT_MFA_REQUIRED',
   UNAUTHENTICATED,
   PASSWORD_CHANGE,
   MFA_ENROLLMENT,
@@ -88,7 +95,11 @@ export const ADMIN_AUTH_HTTP_ENDPOINT_POLICY = {
   '/get-access-token': NEVER,
   '/account-info': NEVER,
   '/two-factor/get-totp-uri': NEVER,
-  '/two-factor/verify-totp': CHALLENGE_OR_ENROLLMENT,
+  '/two-factor/verify-totp': [
+    ...CHALLENGE_OR_ENROLLMENT,
+    MFA_VERIFIED,
+    'PERSISTENT_MFA_REQUIRED',
+  ],
   '/two-factor/send-otp': NEVER,
   '/two-factor/verify-otp': NEVER,
   '/two-factor/verify-backup-code': CHALLENGE_OR_ENROLLMENT,
@@ -130,11 +141,18 @@ export function getAdminAuthSessionState(
     case 'MFA_REQUIRED':
       return MFA_REQUIRED;
     case 'ALLOWED': {
+      if (
+        stored.trustedDeviceValid &&
+        (stored.mfaVerifiedAt === null || stored.mfaVerifiedAt <= now)
+      )
+        return MFA_VERIFIED;
       if (stored.mfaVerifiedAt === null) return MFA_REQUIRED;
       const age = now.getTime() - stored.mfaVerifiedAt.getTime();
       return Number.isFinite(age) && age >= 0 && age < 8 * 60 * 60 * 1_000
         ? MFA_VERIFIED
-        : MFA_REQUIRED;
+        : stored.persistent && Number.isFinite(age) && age >= 8 * 60 * 60 * 1000
+          ? 'PERSISTENT_MFA_REQUIRED'
+          : MFA_REQUIRED;
     }
   }
 }

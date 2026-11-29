@@ -11,6 +11,7 @@ export function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -20,7 +21,11 @@ export function LoginForm() {
     setPending(true);
 
     try {
-      const result = await adminAuthClient.signIn.email({ email, password });
+      const result = await adminAuthClient.signIn.email({
+        email,
+        password,
+        rememberMe,
+      });
       if (result.error) {
         setMessage(
           result.error.status === 429
@@ -63,6 +68,19 @@ export function LoginForm() {
           value={password}
         />
       </label>
+      <label>
+        <input
+          type="checkbox"
+          aria-describedby="admin-remember-me-help"
+          checked={rememberMe}
+          onChange={(event) => setRememberMe(event.target.checked)}
+        />
+        Mantener sesión iniciada
+      </label>
+      <p id="admin-remember-me-help">
+        Hasta 30 días si también recuerdas este dispositivo. En otros equipos,
+        hasta 7 días.
+      </p>
       {message ? <p role="alert">{message}</p> : null}
       <button disabled={pending} type="submit">
         {pending ? 'Ingresando…' : 'Ingresar'}

@@ -46,7 +46,7 @@ export function adminCatalogErrorResponse(error: unknown, requestId: string) {
     const status = error.code === 'FORBIDDEN' ? 403 : 401;
     const message =
       error.code === 'REAUTHENTICATION_REQUIRED'
-        ? 'Vuelve a iniciar sesión y completa MFA para continuar.'
+        ? 'Confirma tu código de autenticación en Seguridad para continuar.'
         : error.code === 'FORBIDDEN'
           ? 'Esta cuenta no puede administrar el catálogo.'
           : 'Inicia sesión y completa MFA para continuar.';

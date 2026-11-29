@@ -82,6 +82,7 @@ export const runtimeTablePrivileges = {
   user: ['SELECT', 'INSERT', 'UPDATE'],
   account: ['SELECT', 'INSERT', 'UPDATE'],
   two_factor: ['SELECT', 'INSERT', 'UPDATE'],
+  admin_trusted_device: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
   session: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
   verification: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
   categories: ['SELECT', 'INSERT', 'UPDATE'],

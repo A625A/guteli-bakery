@@ -12,13 +12,19 @@ export function SessionActions() {
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  async function finish(action: () => Promise<{ error?: unknown }>) {
+  async function finish(
+    action: () => Promise<{ error?: { code?: string } | null }>,
+  ) {
     setMessage(null);
     setPending(true);
     try {
       const result = await action();
       if (result.error) {
-        setMessage(logoutError);
+        setMessage(
+          result.error.code === 'REAUTHENTICATION_REQUIRED'
+            ? 'Abre Seguridad de mi cuenta y confirma tu identidad con el autenticador. Después, vuelve a cerrar todas las sesiones.'
+            : logoutError,
+        );
         return;
       }
       router.replace('/admin/login');

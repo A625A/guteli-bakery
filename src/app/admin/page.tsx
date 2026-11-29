@@ -38,6 +38,7 @@ export default async function AdminPage({
         </div>
         <details className="admin-account-menu">
           <summary>Mi cuenta</summary>
+          <Link href="/admin/security">Seguridad de mi cuenta</Link>
           <SessionActions />
         </details>
       </header>

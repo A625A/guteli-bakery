@@ -26,6 +26,10 @@ describe('admin auth route policy', () => {
     ['MFA_VERIFIED', '/list-sessions'],
     ['MFA_VERIFIED', '/change-password'],
     ['MFA_VERIFIED', '/revoke-sessions'],
+    ['MFA_VERIFIED', '/two-factor/verify-totp'],
+    ['PERSISTENT_MFA_REQUIRED', '/two-factor/verify-totp'],
+    ['PERSISTENT_MFA_REQUIRED', '/get-session'],
+    ['PERSISTENT_MFA_REQUIRED', '/sign-out'],
   ] as const)('allows %s to call %s', (state, path) => {
     expect(isAdminAuthPathAllowed(state, path)).toBe(true);
   });
@@ -40,6 +44,10 @@ describe('admin auth route policy', () => {
     ['SETUP_CREDENTIAL_EXPIRED', '/update-user'],
     ['MFA_VERIFIED', '/delete-user'],
     ['MFA_VERIFIED', '/two-factor/disable'],
+    ['PERSISTENT_MFA_REQUIRED', '/change-password'],
+    ['PERSISTENT_MFA_REQUIRED', '/list-sessions'],
+    ['PERSISTENT_MFA_REQUIRED', '/update-user'],
+    ['PERSISTENT_MFA_REQUIRED', '/two-factor/verify-backup-code'],
   ] as const)('denies %s from calling %s', (state, path) => {
     expect(isAdminAuthPathAllowed(state, path)).toBe(false);
   });
@@ -50,6 +58,7 @@ describe('admin auth route policy', () => {
       'PASSWORD_CHANGE_REQUIRED',
       'MFA_ENROLLMENT_REQUIRED',
       'MFA_REQUIRED',
+      'PERSISTENT_MFA_REQUIRED',
       'MFA_VERIFIED',
       'ACCOUNT_INACTIVE',
       'SETUP_CREDENTIAL_EXPIRED',
@@ -63,6 +72,24 @@ describe('admin auth route policy', () => {
     expect(ADMIN_AUTH_HTTP_ENDPOINT_POLICY).not.toHaveProperty(
       '/future-protected-endpoint',
     );
+  });
+
+  it('allows factor-only renewal only for explicitly persistent sessions', () => {
+    const stored = {
+      active: true,
+      role: 'OWNER' as const,
+      twoFactorEnabled: true,
+      mustChangePassword: false,
+      setupCredentialExpiresAt: null,
+      mfaVerifiedAt: new Date('2026-11-12T00:00:00.000Z'),
+    };
+    const now = new Date('2026-11-12T08:00:00.000Z');
+    expect(getAdminAuthSessionState({ ...stored, persistent: true }, now)).toBe(
+      'PERSISTENT_MFA_REQUIRED',
+    );
+    expect(
+      getAdminAuthSessionState({ ...stored, persistent: false }, now),
+    ).toBe('MFA_REQUIRED');
   });
 
   it('derives an authoritative session state from user policy and MFA marker', () => {

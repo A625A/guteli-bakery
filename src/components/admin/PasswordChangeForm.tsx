@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 
 import { adminAuthClient } from './auth-client';
 
-export function PasswordChangeForm() {
+export function PasswordChangeForm({ setup = true }: { setup?: boolean }) {
   const router = useRouter();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -27,10 +27,17 @@ export function PasswordChangeForm() {
         revokeOtherSessions: true,
       });
       if (result.error) {
-        setMessage('No se pudo cambiar la contraseña. Revisa los datos.');
+        setMessage(
+          result.error.code === 'REAUTHENTICATION_REQUIRED'
+            ? 'Confirma tu identidad con el autenticador y vuelve a intentar.'
+            : 'No se pudo cambiar la contraseña. Revisa los datos.',
+        );
         return;
       }
-      router.replace('/admin/enroll-mfa');
+      setCurrentPassword('');
+      setNewPassword('');
+      if (!setup) setMessage('Contraseña actualizada.');
+      router.replace(setup ? '/admin/enroll-mfa' : '/admin/security');
       router.refresh();
     } catch {
       setMessage('No se pudo cambiar la contraseña. Intenta de nuevo.');
@@ -41,8 +48,14 @@ export function PasswordChangeForm() {
 
   return (
     <form className="admin-auth-card" onSubmit={submit}>
-      <h1>Cambia tu contraseña</h1>
-      <p>Debes cambiar esta contraseña de configuración antes de continuar.</p>
+      {setup && (
+        <>
+          <h1>Cambia tu contraseña</h1>
+          <p>
+            Debes cambiar esta contraseña de configuración antes de continuar.
+          </p>
+        </>
+      )}
       <label>
         Contraseña actual
         <input

@@ -279,10 +279,6 @@ async function completeMfa(ctx: GenericEndpointContext) {
       return false;
     }
 
-    await transaction
-      .update(session)
-      .set({ mfaVerifiedAt: now })
-      .where(eq(session.id, current.id));
     if (completedEnrollment) {
       await transaction
         .delete(session)
@@ -328,10 +324,13 @@ export function loginProtectionPlugin(): BetterAuthPlugin {
             ctx.path === '/two-factor/verify-backup-code',
           handler: createAuthMiddleware(async (ctx) => {
             const body = ctx.body as { trustDevice?: unknown } | undefined;
-            if (body?.trustDevice === true) {
+            if (
+              body?.trustDevice === true &&
+              ctx.path === '/two-factor/verify-backup-code'
+            ) {
               throw new APIError('FORBIDDEN', {
                 code: 'AUTH_OPERATION_NOT_ALLOWED',
-                message: 'A fresh MFA challenge is required for each sign-in',
+                message: 'A backup code cannot remember a device',
               });
             }
           }),
@@ -354,22 +353,6 @@ export function loginProtectionPlugin(): BetterAuthPlugin {
           matcher: (ctx) => ctx.path === '/sign-in/email',
           handler: createAuthMiddleware(async (ctx) => {
             await rejectIfThrottled(ctx);
-            // Remembered devices conflict with our per-sign-in MFA marker.
-            // Revoke legacy trust before Better Auth can skip the challenge.
-            const cookie = ctx.context.createAuthCookie('trust_device');
-            const trustedDevice = await ctx.getSignedCookie(
-              cookie.name,
-              ctx.context.secret,
-            );
-            if (trustedDevice) {
-              const identifier = trustedDevice.split('!')[1];
-              if (identifier) {
-                await ctx.context.internalAdapter.deleteVerificationByIdentifier(
-                  identifier,
-                );
-              }
-              expireCookie(ctx, cookie);
-            }
           }),
         },
       ],

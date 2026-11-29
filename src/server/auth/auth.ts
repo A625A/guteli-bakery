@@ -9,6 +9,11 @@ import { isNetlify } from '@/server/config/platform';
 import { db } from '@/server/db/client';
 import * as schema from '@/server/db/schema';
 
+import {
+  PERSISTENT_SESSION_SECONDS,
+  SHORT_SESSION_SECONDS,
+  TRUST_DEVICE_SECONDS,
+} from './trusted-device';
 import { adminSessionPolicyPlugin } from './admin-session-policy';
 import { loginProtectionPlugin } from './login-protection';
 import { authRateLimitStorage } from './rate-limit-storage';
@@ -62,13 +67,29 @@ export const auth = betterAuth({
   },
   rateLimit: { customStorage: authRateLimitStorage },
   session: {
-    expiresIn: 60 * 60 * 8,
-    updateAge: 60 * 60,
+    expiresIn: PERSISTENT_SESSION_SECONDS,
+    disableSessionRefresh: true,
     additionalFields: {
+      persistent: { type: 'boolean', defaultValue: false, input: false },
+      trustedDeviceId: { type: 'string', required: false, input: false },
       mfaVerifiedAt: {
         type: 'date',
         required: false,
         input: false,
+      },
+    },
+  },
+  databaseHooks: {
+    session: {
+      create: {
+        // Better Auth's browser-only default lasts 24 hours. Issue every session short
+        // until our credential finalizer binds an explicit opt-in to its password login.
+        before: async (created) => ({
+          data: {
+            ...created,
+            expiresAt: new Date(Date.now() + SHORT_SESSION_SECONDS * 1000),
+          },
+        }),
       },
     },
   },
@@ -112,7 +133,11 @@ export const auth = betterAuth({
   },
   plugins: [
     adminSessionPolicyPlugin(),
-    twoFactor({ issuer: 'Guteli Bakery', accountLockout: { enabled: true } }),
+    twoFactor({
+      issuer: 'Guteli Bakery',
+      trustDeviceMaxAge: TRUST_DEVICE_SECONDS,
+      accountLockout: { enabled: true },
+    }),
     loginProtectionPlugin(),
     credentialRevocationPlugin(),
   ],

@@ -33,6 +33,24 @@ export const user = pgTable('user', {
   setupCredentialExpiresAt: timestamp('setup_credential_expires_at'),
 });
 
+export const adminTrustedDevice = pgTable(
+  'admin_trusted_device',
+  {
+    id: uuid('id')
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    identifier: text('identifier').notNull().unique(),
+    cookieDigest: text('cookie_digest').notNull(),
+    userAgent: text('user_agent'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    expiresAt: timestamp('expires_at').notNull(),
+  },
+  (table) => [index('admin_trusted_device_user_idx').on(table.userId)],
+);
+
 export const session = pgTable(
   'session',
   {
@@ -51,6 +69,11 @@ export const session = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     mfaVerifiedAt: timestamp('mfa_verified_at'),
+    persistent: boolean('persistent').default(false).notNull(),
+    trustedDeviceId: uuid('trusted_device_id').references(
+      () => adminTrustedDevice.id,
+      { onDelete: 'cascade' },
+    ),
   },
   (table) => [index('session_userId_idx').on(table.userId)],
 );

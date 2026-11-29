@@ -5,18 +5,15 @@ import {
   asc,
   count,
   eq,
-  gt,
   ilike,
   inArray,
   isNull,
   isNotNull,
 } from 'drizzle-orm';
 
-import {
-  AuthorizationError,
-  requireAdmin,
-  type AuthorizedActor,
-} from '@/server/auth/authorize';
+import { requireAdmin } from '@/server/auth/authorize';
+import { revalidateActorAfterLock as revalidateCatalogActorAfterLock } from '@/server/auth/revalidate-actor';
+export { revalidateCatalogActorAfterLock };
 import {
   assertRecentReauthentication,
   MAX_REAUTHENTICATION_AGE_SECONDS,
@@ -27,8 +24,6 @@ import {
   categories,
   productImages,
   products,
-  session,
-  user,
 } from '@/server/db/schema';
 import { requireTrustedMutationOrigin } from '@/server/security/origin';
 
@@ -165,38 +160,6 @@ function productValues(input: AdminProductCreateInput) {
 async function initialActor(requestHeaders: Headers) {
   requireTrustedMutationOrigin(requestHeaders);
   return requireAdmin(requestHeaders);
-}
-
-export async function revalidateCatalogActorAfterLock(
-  transaction: CatalogTransaction,
-  actor: AuthorizedActor,
-) {
-  const now = new Date();
-  const [current] = await transaction
-    .select({ role: user.role, mfaVerifiedAt: session.mfaVerifiedAt })
-    .from(user)
-    .innerJoin(
-      session,
-      and(eq(session.id, actor.sessionId), eq(session.userId, user.id)),
-    )
-    .where(
-      and(
-        eq(user.id, actor.userId),
-        eq(user.active, true),
-        inArray(user.role, ['OWNER', 'ADMIN']),
-        gt(session.expiresAt, now),
-      ),
-    )
-    .limit(1);
-  if (!current?.mfaVerifiedAt) throw new AuthorizationError('FORBIDDEN');
-  return {
-    actor: {
-      ...actor,
-      role: current.role,
-      mfaVerifiedAt: current.mfaVerifiedAt,
-    } satisfies AuthorizedActor,
-    now,
-  } as const;
 }
 
 async function imagesFor(

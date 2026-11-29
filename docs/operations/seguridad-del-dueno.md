@@ -1,22 +1,22 @@
 # Seguridad del dueño de Güteli
 
-Guía iniciada el 10 y verificada el 11 de noviembre de 2026. Complementa la [guía de operación](guia-del-dueno.md). Las correcciones de seguridad están en el código local; su publicación y la configuración real de Netlify/Neon requieren una revisión de despliegue.
+Guía iniciada el 10 y actualizada el 14 de noviembre de 2026. Complementa la [guía de operación](guia-del-dueno.md). Las correcciones de seguridad están en el código local; su publicación y la configuración real de Netlify/Neon requieren una revisión de despliegue.
 
 ## Entrar de forma segura
 
 1. Guarda como favorito `https://guteli.netlify.app/admin`. Comprueba el dominio completo antes de escribir tu contraseña. El candado por sí solo no demuestra que una página sea de Güteli.
 2. Usa tu cuenta individual. En el primer ingreso, cambia la contraseña temporal antes de configurar el autenticador. La contraseña temporal vence en 24 horas y deja de servir cuando la cambias.
 3. Usa una contraseña exclusiva de al menos 14 caracteres; una frase larga o la que genere tu administrador de contraseñas funciona bien. No reutilices la del correo ni la del banco.
-4. Configura el autenticador y verifica el código que muestra. El panel exige contraseña y MFA. Cada ingreso nuevo requiere un desafío; no hay una opción de dispositivo recordado que permita omitirlo.
+4. Configura el autenticador y verifica el código que muestra. El panel exige contraseña y MFA. Un navegador nuevo te pide contraseña y un código. En tu computadora personal puedes elegir **Mantener sesión iniciada** al entrar y **Recordar este dispositivo durante 30 días** al verificar el código del autenticador. Deja ambas casillas vacías en equipos compartidos.
 5. Al terminar, usa **Sesiones → Cerrar esta sesión**, sobre todo en un equipo compartido. Cerrar la pestaña no equivale a cerrar la sesión.
 
-Después de ocho horas desde el último ingreso con MFA, el panel exige ingresar otra vez aunque hubieras seguido utilizándolo. Algunas acciones, como registrar un cobro, reembolsar o administrar cuentas, exigen un ingreso MFA realizado en los últimos diez minutos. Si el panel pide volver a ingresar, cierra la sesión y entra otra vez. Una captura bancaria, un mensaje de WhatsApp o un código que te envíe otra persona no reemplazan el autenticador.
+La sesión normal vence en ocho horas. Si marcas ambas opciones, puedes cerrar el navegador y volver al panel hasta que se cumplan 30 días desde que recordaste el dispositivo. Cumplido ese plazo, ingresa de nuevo con contraseña y código. Si mantienes la sesión sin recordar el equipo, dura hasta siete días y se vuelve a pedir el código después de ocho horas desde la última verificación. Para registrar cobros, reembolsar o administrar la seguridad, confirma un código si han pasado diez minutos o si ingresaste usando la confianza del dispositivo. Una captura bancaria, un mensaje de WhatsApp o un código que te envíe otra persona no reemplazan el autenticador.
 
 ## Autenticador y códigos de recuperación
 
 El autenticador genera códigos breves que cambian con el tiempo. Mantén tu teléfono bloqueado y su fecha/hora automáticas. No compartas el QR, la clave del autenticador ni sus códigos con soporte, clientes o proveedores.
 
-Guarda los códigos de recuperación al configurar MFA: una copia en un administrador de contraseñas protegido y, si lo necesitas, otra impresa en un lugar cerrado. No los guardes en el mismo navegador del panel, en el chat de trabajo ni en un álbum compartido. Cada código sirve una sola vez; marca los utilizados.
+Los códigos de recuperación permiten entrar una vez y nunca recuerdan un equipo. Guarda los códigos al configurar MFA: una copia en un administrador de contraseñas protegido y, si lo necesitas, otra impresa en un lugar cerrado. No los guardes en el mismo navegador del panel, en el chat de trabajo ni en un álbum compartido. Cada código sirve una sola vez; marca los utilizados.
 
 Si pierdes el autenticador, elige la recuperación con código en la pantalla de verificación. Si perdiste ambos, o agotaste los códigos, contacta al responsable técnico por el canal privado que ya conoces. La aplicación no ofrece restablecimiento público por correo ni desactivación libre de MFA. No borres cuentas ni la base para volver a ejecutar `owner:create`: ese comando solo prepara el primer dueño en una instalación vacía.
 
@@ -34,7 +34,7 @@ La recuperación técnica sin factores requiere comprobar tu identidad por un ca
 
 Si sospechas que alguien conoce tu contraseña, entró al panel o cambió un pedido:
 
-1. Desde un equipo confiable, abre tu favorito y usa **Sesiones → Cerrar todas las sesiones**. Esto también invalida los desafíos MFA de ingreso pendientes.
+1. Desde un equipo confiable, abre tu favorito y usa **Sesiones → Cerrar todas las sesiones**. Si prefieres mantener abierta esta sesión, usa la recuperación por equipo perdido en **Seguridad de mi cuenta**. Confirma el código del autenticador. La recuperación olvida todos los dispositivos, invalida los desafíos pendientes y cierra las otras sesiones.
 2. Vuelve a ingresar y cambia la contraseña. El servidor revoca las otras sesiones aunque una solicitud omita esa opción; vuelve a autenticarte si se solicita.
 3. Avisa al responsable técnico por el canal privado verificado. Si no puedes entrar, contacta directamente; otra cuenta OWNER autorizada puede desactivar la cuenta afectada. Un ADMIN no puede administrar dueños.
 4. Revisa con el responsable el historial de usuarios, cobros, reembolsos, precios y cambios de pedidos desde la última actividad que reconozcas. Suspende la operación afectada hasta confirmar importes y destinatarios.

@@ -48,7 +48,7 @@ export function adminUsersErrorResponse(error: unknown, requestId: string) {
     const status = error.code === 'FORBIDDEN' ? 403 : 401;
     const message =
       error.code === 'REAUTHENTICATION_REQUIRED'
-        ? 'Vuelve a iniciar sesión y completa MFA para continuar.'
+        ? 'Confirma tu código de autenticación en Seguridad para continuar.'
         : error.code === 'FORBIDDEN'
           ? 'Esta acción requiere una cuenta propietaria.'
           : 'Inicia sesión y completa MFA para continuar.';

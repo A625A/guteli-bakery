@@ -4,6 +4,7 @@ import {
   BoundedJsonBodyError,
   readBoundedBytes,
 } from '@/server/http/read-bounded-json';
+import { splitSetCookieHeader } from 'better-auth/cookies';
 import { toNextJsHandler } from 'better-auth/next-js';
 
 import { auth } from '@/server/auth/auth';
@@ -58,7 +59,23 @@ async function post(request: Request) {
 
   const body = await readBoundedBytes(request, 16 * 1024);
   // Preserve the library's JSON/form parsing and all original request metadata.
-  return await handlers.POST(new Request(request, { body }));
+  const response = await handlers.POST(new Request(request, { body }));
+  // Native issuance and our finalizer can set the same root-scoped cookie. Emit
+  // only its authoritative final value, including deletion, across server adapters.
+  const raw = response.headers.get('set-cookie');
+  if (!raw) return response;
+  const cookies = new Map<string, string>();
+  for (const cookie of splitSetCookieHeader(raw)) {
+    cookies.set(cookie.slice(0, cookie.indexOf('=')), cookie);
+  }
+  const headers = new Headers(response.headers);
+  headers.delete('set-cookie');
+  for (const cookie of cookies.values()) headers.append('set-cookie', cookie);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
 
 export async function POST(request: Request) {

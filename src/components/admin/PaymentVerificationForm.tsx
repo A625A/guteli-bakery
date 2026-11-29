@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { PaymentMethod } from '@/domain/payment-method';
+import { SecurityStepUp } from './SecurityStepUp';
 import { formatGTQ } from '@/lib/money';
 
 export function PaymentVerificationForm({
@@ -26,6 +27,7 @@ export function PaymentVerificationForm({
   const [confirmation, setConfirmation] = useState(false);
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
+  const [needsCode, setNeedsCode] = useState(false);
   const [message, setMessage] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [attempted, setAttempted] = useState(false);
@@ -82,6 +84,9 @@ export function PaymentVerificationForm({
         },
       );
       const result = await response.json();
+      setNeedsCode(
+        !response.ok && result.error?.code === 'REAUTHENTICATION_REQUIRED',
+      );
       if (!response.ok) {
         setMessage(
           result.error?.message ?? 'Actualiza el pedido antes de continuar.',
@@ -175,6 +180,7 @@ export function PaymentVerificationForm({
                 : 'Marcar pago como recibido'}
         </button>
       </form>
+      {needsCode ? <SecurityStepUp /> : null}
       {message ? <p role="status">{message}</p> : null}
     </section>
   );

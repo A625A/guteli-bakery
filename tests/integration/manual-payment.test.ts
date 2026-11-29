@@ -48,6 +48,7 @@ beforeEach(async () => {
     name: 'Owner',
     email: 'owner@example.test',
     role: 'OWNER',
+    twoFactorEnabled: true,
   });
   await db.insert(session).values({
     id: sessionId,
