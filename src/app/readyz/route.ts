@@ -5,6 +5,9 @@ import { privateHeaders } from '@/server/privacy/headers';
 import { isNetlify } from '@/server/config/platform';
 import { NetlifyObjectStorage } from '@/server/storage/netlify-storage';
 
+// Singleton created by 0019. The rescue deployment does not use the mail worker.
+const OWNER_EMAIL_SETTINGS_ID = '00000000-0000-4000-8000-000000000001';
+
 export const dynamic = 'force-dynamic';
 
 /** Public readiness never exposes component names, paths, credentials or exceptions. */
@@ -25,6 +28,14 @@ export async function GET() {
       text: 'select 1 from operational_checks limit 1',
       ...{ query_timeout: 1000 },
     });
+    const emailQuery = {
+      text: `select has_table_privilege(current_user, 'public.owner_email_settings', 'UPDATE') as writable
+             from public.owner_email_settings where id = $1`,
+      values: [OWNER_EMAIL_SETTINGS_ID],
+      query_timeout: 1000,
+    };
+    const email = await pool.query(emailQuery);
+    if (email.rows[0]?.writable !== true) throw new Error();
     if (isNetlify() || process.env.STORAGE_PROVIDER === 'netlify-blobs') {
       if (
         process.env.STORAGE_PROVIDER !== 'netlify-blobs' ||
