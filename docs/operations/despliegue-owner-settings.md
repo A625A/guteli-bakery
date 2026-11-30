@@ -29,6 +29,6 @@ La rama local `main-release-phase-02b` integra `6057da402a8d5664345183b8881f1b98
 
 ## Parada y rollback
 
-Ante discrepancias de destino, schema, permisos, privilegios o procedencia del paquete, mantén los envíos y comercio cerrados. Conserva el journal y los datos de pedidos para diagnóstico. Una reversión de aplicación requiere un ID anterior ensayado con el esquema actual. Su comprobación de readiness puede rechazar un journal más nuevo. Coordina ese resultado antes de cambiar el ID. Mantén retirado `EMAIL_OWNER_TO` y cerradas las guardas de correo también en rollback, incluyendo credenciales de despliegues históricos. El worker previo no puede reclamar el nuevo tipo de evento. Deja 0019 aplicada durante el rollback de código. Para recuperar la base, prepara una restauración aislada con credenciales de acceso, sesiones, activaciones de correo y envíos deshabilitados hasta su conciliación.
+Antes de aprobar las migraciones, prepara y ensaya el artefacto con el journal final según el [procedimiento de recuperación 0019](recuperacion-release-0019.md). El deploy `3d6af97` devuelve 503 en `/readyz` con 20 entradas. Usa el ID preparado para el esquema que se haya verificado y mantén cerrados el comercio y los envíos. La conmutación de aplicación conserva el journal y la evidencia financiera.
 
 [Secuencia general de publicación y aceptación](despliegue-acceso-persistente.md)

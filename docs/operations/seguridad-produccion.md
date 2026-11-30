@@ -35,6 +35,8 @@ Si más adelante se reabren previews, usar otro proyecto Netlify, datos sintéti
 
 ## Aprobar y publicar solo el SHA sucesor
 
+Antes de migrar, prepara y valida el [artefacto de recuperación con journal 0019](recuperacion-release-0019.md) y registra su deploy ID. El histórico `3d6af97` corresponde al journal de 17 entradas.
+
 1. **Autorizar.** En FINAL PHASE 03, confirmar Owner Settings & Email, revisión aprobada, CI verde en el SHA autorizado, Project ID, ventana y operador. Registrar el SHA Git completo, árbol, deploy de rollback y evidencia de compatibilidad del rollback con el esquema final. Migración, rol y publicación se aprueban por separado.
 2. **Preparar.** Obtener un checkout limpio y desacoplado de la rama móvil, fijado al SHA completo. Comprobar `git rev-parse HEAD` y el árbol, instalar con `npm ci` bajo Node 22 y generar el paquete OpenNext en un entorno Linux compatible. Usar versiones registradas de Node, CLI y adaptador. Incluir archivos estáticos, SSR, Functions, Edge, rutas, redirects y headers. Ensayar el procedimiento completo sobre el proyecto aislado con datos sintéticos. Registrar el manifiesto, SHA-256, preflight y configuración efectiva de runtime. Si cambia un insumo después del ensayo, volver a verificar el paquete.
 3. **Comprobar el destino.** Verificar restauración del respaldo externo, el journal de 20 entradas y la secuencia de [0017, 0018 y 0019](despliegue-owner-settings.md), LOGIN limitado y TLS, flags apagados y auto-publicación bloqueada. Si el portal ya tiene un deploy de producción exitoso con el SHA exacto y la evidencia aprobada, el publicador autorizado selecciona ese **deploy ID** y usa **Publish Deploy** manteniendo la publicación automática detenida. Guardar ID, SHA y hora del cambio.

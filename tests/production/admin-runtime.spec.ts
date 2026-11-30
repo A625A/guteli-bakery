@@ -13,7 +13,11 @@ const order = {
   notes: 'Nota sintética privada',
 };
 
-test.beforeAll(async () => {
+test('production TLS preserves secure sessions, private HTML, Origin enforcement, and PII boundaries', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(90_000);
   const pool = new Pool({
     connectionString: requireTestDatabaseUrl(
       process.env.DATABASE_URL_TEST,
@@ -40,13 +44,6 @@ test.beforeAll(async () => {
   } finally {
     await pool.end();
   }
-});
-
-test('production TLS preserves secure sessions, private HTML, Origin enforcement, and PII boundaries', async ({
-  page,
-  context,
-}) => {
-  test.setTimeout(90_000);
   await page.goto('/admin/login');
   await page.getByLabel('Correo electrónico').fill(adminAuthFixture.email);
   await page.getByLabel('Contraseña').fill(adminAuthFixture.setupPassword);
@@ -95,8 +92,26 @@ test('production TLS preserves secure sessions, private HTML, Origin enforcement
     secure: true,
     httpOnly: true,
     sameSite: 'Lax',
+    expires: -1,
   });
-  const remainingSeconds = sessionCookie!.expires - Date.now() / 1000;
+  const sessionPool = new Pool({
+    connectionString: requireTestDatabaseUrl(
+      process.env.DATABASE_URL_TEST,
+      'production session expiry',
+    ),
+  });
+  const { rows: sessions } = await sessionPool
+    .query<{ persistent: boolean; remaining_seconds: number }>(
+      `SELECT session.persistent,
+        extract(epoch FROM (session.expires_at - (now() AT TIME ZONE 'UTC')))::float8 AS remaining_seconds
+       FROM session JOIN "user" ON "user".id = session.user_id
+       WHERE "user".email = $1`,
+      [adminAuthFixture.email],
+    )
+    .finally(() => sessionPool.end());
+  expect(sessions).toHaveLength(1);
+  expect(sessions[0].persistent).toBe(false);
+  const remainingSeconds = sessions[0].remaining_seconds;
   expect(remainingSeconds).toBeGreaterThan(7 * 60 * 60 + 50 * 60);
   expect(remainingSeconds).toBeLessThanOrEqual(8 * 60 * 60 + 60);
 

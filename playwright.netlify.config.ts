@@ -25,8 +25,9 @@ export default defineConfig({
     trace: 'off',
   },
   webServer: {
+    // The browser transport cap is compiled into the client bundle.
     command:
-      'node scripts/reset-test-database.mjs && npm run db:migrate && npm run db:seed && node --conditions=react-server --import tsx tests/support/seed-admin-owner.ts && node tests/support/netlify-test-server.mjs',
+      'NETLIFY=true CONTEXT=production DEPLOYMENT_PLATFORM=netlify npm run build && node scripts/reset-test-database.mjs && npm run db:migrate && npm run db:seed && node --conditions=react-server --import tsx tests/support/seed-admin-owner.ts && node tests/support/netlify-test-server.mjs',
     url: 'https://127.0.0.1:3149/readyz',
     ignoreHTTPSErrors: true,
     reuseExistingServer: false,
