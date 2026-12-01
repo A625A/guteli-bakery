@@ -8,18 +8,20 @@ La rama local `main-release-phase-02b` integra `6057da402a8d5664345183b8881f1b98
 
 ## Preparar y ensayar en aislado
 
-1. Fija el SHA y el árbol del candidato. Ensaya un paquete OpenNext con Node 22 y el lockfile del repo. Completa los controles pendientes de FINAL PHASE 01, incluyendo publicación por SHA, protección y CI acordadas, aislamiento de previews y recuperación desde una copia externa cifrada.
+1. Fija el SHA y el árbol del candidato. Ensaya un paquete OpenNext con Node 22 y el lockfile del repo. Completa los controles pendientes de FINAL PHASE 01, incluyendo publicación por SHA, protección y CI acordadas, aislamiento de previews y recuperación según el [acta de FINAL PHASE 03](../audits/2026-11-30-final-phase-03-evidencia.md).
 2. Identifica proyecto, rama, base, LOGIN limitado y endpoint directo del migrador. Verifica el certificado y compara fechas y SHA-256 del journal contra los SQL del checkout autorizado. Si el journal difiere de un prefijo exacto, detén el procedimiento y concilia.
-3. Toma un respaldo cifrado de PostgreSQL y de los stores de aplicación. Registra huellas, recuentos y una copia fuera de ambos proveedores. Restaura sobre recursos nuevos, verifica hashes y compara pedidos, evidencias de pago, auditoría, sesiones, outbox y bytes de imágenes. Mantén los envíos apagados. [Runbook de recuperación](backup-restore.md)
+3. Aplica el procedimiento de respaldo vigente y las condiciones de la excepción inicial documentada. Restaura sobre una rama o destino separado, verifica huellas y compara el journal, pedidos, evidencias de pago, auditoría, sesiones y outbox. Repite el inventario de imágenes antes de migrar. Mantén los envíos apagados. [Runbook de recuperación](backup-restore.md)
 4. Sobre el clon aislado, ensaya desde el prefijo real. Si se parte de 0016, se aplican consecutivamente **0017** (evidencia de pagos), **0018** (sesiones y dispositivos) y **0019** (configuración de correo). Si ya consta 0018, se aplica 0019. Usa `npm ci` y, desde el checkout fijado, `npm run db:migrate` con `DATABASE_URL_UNPOOLED` apuntando a la conexión directa de migración por TLS. Evita copiar el valor a comandos registrados o logs.
 5. Verifica 20 entradas ordenadas con sus fechas y SHA-256. Conserva los SQL 0017 y 0018 tal como están en la base común. Confirma que `owner_email_settings` tiene una sola fila sin correo, sin verificación y desactivada. La migración sella los eventos anteriores `OWNER_ORDER_EMAIL` todavía pendientes con `EMAIL_LEGACY_DISABLED`, con estado de entrega incierto si hubo intentos. Las filas ya terminales y las de WhatsApp conservan su estado. Verifica que un segundo `npm run db:migrate` deja el journal igual.
-6. Si el LOGIN ya existe y está dedicado a esta aplicación, ejecuta como operador, con el nombre del rol ya validado, el siguiente SQL. Para un LOGIN nuevo, aplica la matriz completa antes de habilitar la conexión runtime. El script de roles desechables solo se usa en su entorno autorizado.
+6. Reconcilia la [matriz completa](runtime-database-role.md) con los permisos efectivos del LOGIN existente o nuevo después de migrar. Desde el prefijo 0016, verifica las tres tablas nuevas y concede únicamente los permisos necesarios que falten. El script de provisión para bases desechables se usa exclusivamente en el ensayo.
 
    ```sql
+   GRANT SELECT, INSERT ON TABLE public.order_payment_events TO "LOGIN_RUNTIME_VERIFICADO";
+   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.admin_trusted_device TO "LOGIN_RUNTIME_VERIFICADO";
    GRANT SELECT, UPDATE ON TABLE public.owner_email_settings TO "LOGIN_RUNTIME_VERIFICADO";
    ```
 
-   Comprueba con el LOGIN efectivo que puede leer y bloquear la fila, que tiene SELECT/UPDATE y que carece de INSERT, DELETE, TRUNCATE y DDL. Conserva la identidad de migración fuera de Functions. [Matriz del rol](runtime-database-role.md)
+   Comprueba con el LOGIN efectivo que puede registrar y leer evidencias de pago, gestionar dispositivos y leer, bloquear y actualizar la fila de correo. Verifica que carece de UPDATE y DELETE en evidencias de pago, de INSERT y DELETE en correo y de TRUNCATE y DDL en las tres tablas. Revisa privilegios heredados, pertenencias, propiedad y el journal de solo lectura. Conserva la identidad de migración fuera de Functions. [Matriz del rol](runtime-database-role.md)
 
 ## Cambiar producción cuando se autorice
 

@@ -6,10 +6,10 @@ El artefacto de recuperación `57dfcb6abb13b393b653c04cdaf855ddb6c41cd1` se basa
 
 ## Preparar antes de autorizar las migraciones
 
-1. Verificar la restauración del respaldo cifrado sobre recursos independientes. Registrar huellas, journal, pedidos, saldos, eventos de pago, outbox e imágenes. Mantener todos los envíos apagados en esos recursos.
+1. Verificar la restauración conforme a las condiciones de respaldo vigentes en el [acta de FINAL PHASE 03](../audits/2026-11-30-final-phase-03-evidencia.md). Registrar huellas, journal, pedidos, saldos, eventos de pago, outbox e inventario de imágenes. Mantener todos los envíos apagados en esos recursos.
 2. Construir el release y la recuperación desde sus SHA exactos con Node 22 y OpenNext. Registrar árbol, versión del adaptador, manifiesto y SHA-256 del paquete. Subir solo a un destino de ensayo aislado autorizado. Comprobar que la recuperación empaqueta SSR y Edge y que su manifiesto carece de la función programada de correo.
 3. Ensayar la conmutación de aplicación con la base ya migrada. Verificar `/readyz`, inicio, menú e imágenes, login y MFA, listado de pedidos, acceso privado a comprobantes, evidencia financiera e idempotencia de pagos manuales. Usar un LOGIN limitado con conexión pooled, DEMO activa, flags comerciales apagados y las mismas claves de sesión y recibos del ambiente de ensayo.
-4. Preparar el deploy ID de recuperación en el Project ID aprobado mediante el proceso de [publicación por SHA](seguridad-produccion.md#aprobar-y-publicar-solo-el-sha-sucesor). Confirmar el ID, el contexto, su artefacto, el esquema compatible y la autorización de publicación. Los dos paquetes deben quedar disponibles en el proveedor antes de cambiar el journal productivo.
+4. Preparar el deploy ID de recuperación en el Project ID aprobado mediante el proceso de [publicación por SHA](seguridad-produccion.md#aprobar-y-publicar-solo-el-sha-sucesor). Confirmar el ID, el contexto, su artefacto, el esquema compatible y la autorización de publicación. Los dos paquetes deben quedar disponibles como borradores antes de cambiar el journal productivo. Verificar que la carga preserve el ID publicado y mantener omitidos `--prod` y `--prod-if-unlocked`. La promoción por ID forma parte del ensayo aislado.
 
 ## Conmutar tras un fallo
 
