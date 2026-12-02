@@ -23,7 +23,7 @@ describe('native submission of administrative authentication forms', () => {
       <OwnerEmailForm
         initial={{
           email: null,
-          revision: 1,
+          revision: '00000000-0000-4000-8000-000000000001',
           verification: 'pending',
           serviceAvailable: true,
           testsAvailable: true,
