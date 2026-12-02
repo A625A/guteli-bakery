@@ -9,6 +9,43 @@ import { adminAuthFixture } from '../support/admin-auth-fixture';
 
 test.describe.configure({ mode: 'serial' });
 
+test('the native login without JavaScript sends an empty POST to a fixed URL', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    baseURL,
+    javaScriptEnabled: false,
+  });
+  try {
+    const page = await context.newPage();
+    await page.route('**/admin/login*', async (route) => {
+      if (
+        route.request().isNavigationRequest() &&
+        route.request().method() === 'POST'
+      ) {
+        await route.fulfill({ status: 204 });
+      } else {
+        await route.continue();
+      }
+    });
+    await page.goto('/admin/login?source=native-regression');
+    await page.getByLabel('Correo electrónico').fill('synthetic@example.test');
+    await page.getByLabel('Contraseña').fill('synthetic-form-value');
+    const submission = page.waitForRequest((request) =>
+      request.isNavigationRequest(),
+    );
+    await page.getByRole('button', { name: 'Ingresar' }).click();
+    const request = await submission;
+    expect(request.method()).toBe('POST');
+    expect(new URL(request.url()).pathname).toBe('/admin/login');
+    expect(new URL(request.url()).search).toBe('');
+    expect(request.postData() ?? '').toBe('');
+  } finally {
+    await context.close();
+  }
+});
+
 test('the protected Spanish admin login does not reveal whether an account exists', async ({
   page,
 }) => {

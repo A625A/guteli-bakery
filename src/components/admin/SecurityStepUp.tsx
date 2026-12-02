@@ -36,7 +36,7 @@ export function SecurityStepUp() {
         Ingresa el código que aparece ahora en tu autenticador. Durante los
         próximos diez minutos podrás registrar cobros y cambiar accesos.
       </p>
-      <form onSubmit={verify}>
+      <form method="post" action="/admin/login" onSubmit={verify}>
         <label>
           Código del autenticador
           <input

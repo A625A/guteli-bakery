@@ -84,7 +84,7 @@ export function MfaEnrollment() {
         acceder al panel.
       </p>
       {!enrollment ? (
-        <form onSubmit={beginEnrollment}>
+        <form method="post" action="/admin/login" onSubmit={beginEnrollment}>
           <label>
             Contraseña actual
             <input
@@ -113,7 +113,7 @@ export function MfaEnrollment() {
               <li key={backupCode}>{backupCode}</li>
             ))}
           </ul>
-          <form onSubmit={verifyTotp}>
+          <form method="post" action="/admin/login" onSubmit={verifyTotp}>
             <label>
               Código de verificación
               <input
