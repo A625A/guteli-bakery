@@ -12,15 +12,15 @@ vi.mock('@/components/admin/auth-client', () => ({ adminAuthClient: {} }));
 
 describe('native submission of administrative authentication forms', () => {
   it.each([
-    ['login', <LoginForm />],
-    ['TOTP and backup code challenge', <MfaChallenge />],
-    ['MFA enrollment', <MfaEnrollment />],
-    ['password change', <PasswordChangeForm />],
-    ['MFA step up', <SecurityStepUp />],
+    ['login', () => <LoginForm />],
+    ['TOTP and backup code challenge', () => <MfaChallenge />],
+    ['MFA enrollment', () => <MfaEnrollment />],
+    ['password change', () => <PasswordChangeForm />],
+    ['MFA step up', () => <SecurityStepUp />],
   ])(
     'uses a fixed POST target and serializes no credentials for %s',
-    (_, component) => {
-      const html = renderToStaticMarkup(component);
+    (_, render) => {
+      const html = renderToStaticMarkup(render());
       const forms = [...html.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g)];
       expect(forms.length).toBeGreaterThan(0);
       for (const [, attributes, content] of forms) {
