@@ -1,5 +1,13 @@
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import {
+  mkdtemp,
+  mkdir,
+  copyFile,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
@@ -7,7 +15,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import journal from '../../drizzle/meta/_journal.json';
-import snapshot from '../../drizzle/meta/0018_snapshot.json';
+import snapshot from '../../drizzle/meta/0019_snapshot.json';
 import { requireTestDatabaseUrl } from '@/test/database-url';
 
 const pool = new Pool({
@@ -25,9 +33,9 @@ beforeAll(async () => {
 });
 afterAll(() => pool.end());
 
-it('installs all 19 migrations in order, verifies hashes and reruns without changes', async () => {
+it('installs all 20 migrations in order, verifies hashes and reruns without changes', async () => {
   expect(journal.entries.map((e) => e.idx)).toEqual(
-    Array.from({ length: 19 }, (_, i) => i),
+    Array.from({ length: 20 }, (_, i) => i),
   );
   const { rows } = await pool.query(
     'select hash, created_at from drizzle.__drizzle_migrations order by id',
@@ -124,3 +132,79 @@ it('makes the empty storefront query succeed without seeding or provisioning acc
     Number((await pool.query('select count(*) from "user"')).rows[0].count),
   ).toBe(0);
 });
+
+it.each([17, 19])(
+  'upgrades a deployed prefix of %s migrations without replaying the email backlog',
+  async (baseline) => {
+    const previous = await mkdtemp(join(tmpdir(), 'guteli-schema-prefix-'));
+    const dir = join(process.cwd(), 'drizzle');
+    try {
+      await mkdir(join(previous, 'meta'));
+      const entries = journal.entries.slice(0, baseline);
+      await writeFile(
+        join(previous, 'meta', '_journal.json'),
+        JSON.stringify({ ...journal, entries }),
+      );
+      for (const { tag } of entries)
+        await copyFile(join(dir, tag + '.sql'), join(previous, tag + '.sql'));
+      await pool.query(
+        'DROP SCHEMA public CASCADE; DROP SCHEMA drizzle CASCADE; CREATE SCHEMA public',
+      );
+      await migrate(db, { migrationsFolder: previous });
+      await pool.query(`
+      INSERT INTO outbox_events(event_type, dedupe_key, payload, attempts)
+      VALUES ('OWNER_ORDER_EMAIL', 'old-pending', '{}', 0),
+             ('OWNER_ORDER_EMAIL', 'old-attempted', '{}', 1),
+             ('OWNER_ORDER_CREATED', 'whatsapp-pending', '{}', 0);
+    `);
+      const before = (
+        await pool.query(
+          'SELECT * FROM drizzle.__drizzle_migrations ORDER BY id',
+        )
+      ).rows;
+      await migrate(db, { migrationsFolder: dir });
+      expect(
+        (
+          await pool.query(
+            'SELECT * FROM drizzle.__drizzle_migrations ORDER BY id',
+          )
+        ).rows.slice(0, baseline),
+      ).toEqual(before);
+      expect(
+        (
+          await pool.query(
+            'SELECT email, enabled, verified_at FROM owner_email_settings',
+          )
+        ).rows,
+      ).toEqual([{ email: null, enabled: false, verified_at: null }]);
+      expect(
+        (
+          await pool.query(
+            'SELECT dedupe_key, state, delivery_status, last_error_code FROM outbox_events ORDER BY dedupe_key',
+          )
+        ).rows,
+      ).toEqual([
+        {
+          dedupe_key: 'old-attempted',
+          state: 'BLOCKED',
+          delivery_status: 'UNKNOWN',
+          last_error_code: 'EMAIL_LEGACY_DISABLED',
+        },
+        {
+          dedupe_key: 'old-pending',
+          state: 'BLOCKED',
+          delivery_status: 'BLOCKED',
+          last_error_code: 'EMAIL_LEGACY_DISABLED',
+        },
+        {
+          dedupe_key: 'whatsapp-pending',
+          state: 'PENDING',
+          delivery_status: 'QUEUED',
+          last_error_code: null,
+        },
+      ]);
+    } finally {
+      await rm(previous, { recursive: true, force: true });
+    }
+  },
+);

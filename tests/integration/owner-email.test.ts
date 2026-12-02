@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
-import { afterAll, beforeEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import {
   categories,
@@ -12,14 +12,21 @@ import {
   orders,
   orderItems,
   outboxEvents,
+  ownerEmailSettings,
 } from '@/server/db/schema';
 import {
   enqueueOwnerOrderEmail,
   OWNER_EMAIL_EVENT,
+  LEGACY_OWNER_EMAIL_EVENT,
 } from '@/server/notifications/email-outbox';
 import { processNextOwnerEmail } from '@/server/notifications/email-worker';
-import { readEmailSettings } from '@/server/notifications/email-settings';
+import {
+  readEmailSettings,
+  emailProviderFingerprint,
+} from '@/server/notifications/email-settings';
 import { requireTestDatabaseUrl } from '@/test/database-url';
+
+import { ownerEmailTestEnv } from '../support/owner-email-fixture';
 
 const pool = new Pool({
   connectionString: requireTestDatabaseUrl(
@@ -30,19 +37,17 @@ const pool = new Pool({
 const database = drizzle({ client: pool });
 let now = new Date();
 let identity: { orderId: string; requestId: string };
-const settings = () =>
-  readEmailSettings({
-    COMMERCIAL_ORDERS_ENABLED: 'true',
-    EMAIL_NOTIFICATIONS_ENABLED: 'true',
-    EMAIL_PROVIDER_READY: 'true',
-    EMAIL_TEST_CONFIRMED: 'true',
-    EMAIL_PROVIDER: 'resend',
-    RESEND_API_KEY: 're_test-only-no-real-network-123456789',
-    EMAIL_FROM: 'orders@bakery.example',
-    EMAIL_OWNER_TO: 'owner@example.com',
-    EMAIL_ADMIN_ORIGIN: 'https://bakery.example',
-    EMAIL_SEND_AFTER: '2026-11-01T00:00:00-06:00',
-  })!;
+const settings = () => readEmailSettings(ownerEmailTestEnv)!;
+
+async function setDestination(email: string, enabled = true) {
+  return database.update(ownerEmailSettings).set({
+    email,
+    enabled,
+    verifiedAt: now,
+    revision: randomUUID(),
+    providerFingerprint: emailProviderFingerprint(settings()),
+  });
+}
 const event = async () =>
   (
     await database
@@ -51,7 +56,9 @@ const event = async () =>
       .where(eq(outboxEvents.eventType, OWNER_EMAIL_EVENT))
   )[0];
 const enqueue = () =>
-  database.transaction((tx) => enqueueOwnerOrderEmail(tx, identity, now));
+  database.transaction((tx) =>
+    enqueueOwnerOrderEmail(tx, identity, now, settings()),
+  );
 
 beforeEach(async () => {
   now = new Date('2026-11-08T12:00:00Z');
@@ -59,6 +66,7 @@ beforeEach(async () => {
     'DROP SCHEMA public CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE; CREATE SCHEMA public',
   );
   await migrate(database, { migrationsFolder: join(process.cwd(), 'drizzle') });
+  await setDestination('owner@example.test');
   const [category] = await database
     .insert(categories)
     .values({ name: 'Pan', slug: 'pan' })
@@ -99,11 +107,12 @@ beforeEach(async () => {
   identity = { orderId: order.id, requestId: 'email-test' };
 });
 afterAll(() => pool.end());
+afterEach(() => vi.unstubAllEnvs());
 
 it('queues atomically with order changes, deduplicates concurrent enqueue, and does no sending while disabled', async () => {
   await expect(
     database.transaction(async (tx) => {
-      await enqueueOwnerOrderEmail(tx, identity, now);
+      await enqueueOwnerOrderEmail(tx, identity, now, settings());
       throw new Error('rollback');
     }),
   ).rejects.toThrow('rollback');
@@ -254,6 +263,8 @@ it('shows permanent provider failure and excludes events older than the activati
 });
 
 it('real order creation/replay queues exactly one backup event and survives a provider failure', async () => {
+  for (const [key, value] of Object.entries(ownerEmailTestEnv))
+    vi.stubEnv(key, value);
   const { createOrder } = await import('@/server/orders/create-order');
   const [product] = await database.select().from(products).limit(1);
   const input = {
@@ -305,7 +316,7 @@ it('real order creation/replay queues exactly one backup event and survives a pr
   expect(persisted[0].paymentStatus).toBe('UNPAID');
 });
 
-it('blocks changed account/recipient configuration rather than reusing a key for different content', async () => {
+it('blocks changed server link configuration rather than reusing a key for different content', async () => {
   await enqueue();
   const fetchImpl = vi.fn(async () => {
     throw new Error('network failure');
@@ -320,7 +331,10 @@ it('blocks changed account/recipient configuration rather than reusing a key for
   expect(
     await processNextOwnerEmail({
       database,
-      settings: { ...settings(), EMAIL_OWNER_TO: 'different@example.com' },
+      settings: {
+        ...settings(),
+        EMAIL_ADMIN_ORIGIN: 'https://different.example',
+      },
       fetchImpl,
       now: () => now,
     }),
@@ -351,4 +365,159 @@ it('stops after five failed attempts without inventing success or discarding the
   expect(await processNextOwnerEmail(options)).toBe('IDLE');
   expect(fetchImpl).toHaveBeenCalledTimes(5);
   expect(await database.select().from(orders)).toHaveLength(1);
+});
+
+it('does not enqueue without the verified active destination or before the server cutoff', async () => {
+  const disabledSettings = {
+    ...settings(),
+    EMAIL_SEND_AFTER: new Date(now.getTime() + 1).toISOString(),
+  };
+  await database.transaction((tx) =>
+    enqueueOwnerOrderEmail(tx, identity, now, disabledSettings),
+  );
+  await setDestination('owner@example.test', false);
+  await enqueue();
+  expect(await event()).toBeUndefined();
+  expect(
+    await processNextOwnerEmail({
+      database,
+      settings: settings(),
+      now: () => now,
+    }),
+  ).toBe('DISABLED');
+});
+
+it.each([false, true])(
+  'never redirects an event queued under a previous destination (attempt started = %s)',
+  async (started) => {
+    await enqueue();
+    const transport = vi.fn<typeof fetch>(
+      async () => new Response(null, { status: 503 }),
+    );
+    const options = {
+      database,
+      settings: settings(),
+      fetchImpl: transport,
+      now: () => now,
+    };
+    if (started) expect(await processNextOwnerEmail(options)).toBe('RETRY');
+    await setDestination('replacement@example.test');
+    now = new Date(now.getTime() + 60_001);
+    expect(await processNextOwnerEmail(options)).toBe('BLOCKED');
+    expect(await event()).toMatchObject({
+      deliveryStatus: started ? 'UNKNOWN' : 'BLOCKED',
+      lastErrorCode: 'EMAIL_DESTINATION_CHANGED',
+    });
+    expect(transport).toHaveBeenCalledTimes(started ? 1 : 0);
+    if (started)
+      expect(JSON.parse(String(transport.mock.calls[0][1]?.body)).to).toEqual([
+        'owner@example.test',
+      ]);
+  },
+);
+
+it('does not send an unbound event inserted by an older version', async () => {
+  await enqueue();
+  const { payload } = await event();
+  delete payload.ownerEmail!.destinationRevision;
+  await database.update(outboxEvents).set({ payload });
+  const transport = vi.fn();
+  expect(
+    await processNextOwnerEmail({
+      database,
+      settings: settings(),
+      fetchImpl: transport,
+      now: () => now,
+    }),
+  ).toBe('BLOCKED');
+  expect(transport).not.toHaveBeenCalled();
+});
+
+it('finishes a claimed attempt against its original recipient while another transaction changes the destination', async () => {
+  await enqueue();
+  let release!: () => void;
+  let entered!: (recipient: string[]) => void;
+  const recipient = new Promise<string[]>((resolve) => {
+    entered = resolve;
+  });
+  const proceed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const processing = processNextOwnerEmail({
+    database,
+    settings: settings(),
+    now: () => now,
+    fetchImpl: async (_, init) => {
+      entered(JSON.parse(String(init?.body)).to);
+      await proceed;
+      return Response.json({ id: 'phase02-in-flight' });
+    },
+  });
+  try {
+    expect(await recipient).toEqual(['owner@example.test']);
+    await setDestination('replacement@example.test');
+  } finally {
+    release();
+  }
+  expect(await processing).toBe('ACCEPTED');
+  expect(await event()).toMatchObject({ attempts: 1, state: 'SENT' });
+});
+
+it('omits new events from the legacy worker selection', async () => {
+  await enqueue();
+  const eligibleInLegacyWorker = await database
+    .select()
+    .from(outboxEvents)
+    .where(eq(outboxEvents.eventType, LEGACY_OWNER_EMAIL_EVENT));
+  expect(eligibleInLegacyWorker).toHaveLength(0);
+  expect(await event()).toMatchObject({
+    eventType: OWNER_EMAIL_EVENT,
+    state: 'PENDING',
+  });
+});
+
+it('keeps a blocked event terminal when an earlier lease finishes late', async () => {
+  await enqueue();
+  let started!: () => void;
+  let finish!: () => void;
+  const claimed = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const proceed = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const oldAttempt = processNextOwnerEmail({
+    database,
+    settings: settings(),
+    now: () => now,
+    fetchImpl: async () => {
+      started();
+      await proceed;
+      return new Response(null, { status: 503 });
+    },
+  });
+  try {
+    await claimed;
+    await setDestination('replacement@example.test');
+    now = new Date(now.getTime() + 60_001);
+    const transport = vi.fn();
+    expect(
+      await processNextOwnerEmail({
+        database,
+        settings: settings(),
+        now: () => now,
+        fetchImpl: transport,
+      }),
+    ).toBe('BLOCKED');
+    expect(transport).not.toHaveBeenCalled();
+  } finally {
+    finish();
+    await oldAttempt;
+  }
+  expect(await event()).toMatchObject({
+    attemptToken: null,
+    state: 'BLOCKED',
+    deliveryStatus: 'UNKNOWN',
+    lastErrorCode: 'EMAIL_DESTINATION_CHANGED',
+  });
 });

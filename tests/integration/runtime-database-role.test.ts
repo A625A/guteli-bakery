@@ -19,7 +19,9 @@ import {
   orders,
   auditLogs,
   orderPaymentEvents,
+  ownerEmailSettings,
 } from '@/server/db/schema';
+import { ownerEmailTestEnv } from '../support/owner-email-fixture';
 import { eq } from 'drizzle-orm';
 
 // Explicit opt-in: this suite provisions a cluster-level role and resets its database.
@@ -387,6 +389,25 @@ suite('least privilege runtime login', () => {
       ),
     ).rejects.toMatchObject({ code: 'REAUTHENTICATION_REQUIRED' });
     expect(await database.select().from(orderPaymentEvents)).toHaveLength(0);
+    const { updateOwnerEmail } =
+      await import('@/server/notifications/manage-owner-email');
+    const settings = readEmailSettings(ownerEmailTestEnv)!;
+    const [initial] = await database.select().from(ownerEmailSettings);
+    let code = '';
+    const fetchImpl: typeof fetch = async (_, init) => {
+      const payload = JSON.parse(String(init?.body));
+      code = /: ([\w-]{22})\n/.exec(payload.text)![1];
+      return Response.json({ id: 'synthetic-settings-verification' });
+    };
+    const options = { env: ownerEmailTestEnv, fetchImpl };
+    const issue = {
+      action: 'request-verification',
+      revision: initial.revision,
+      email: 'owner@example.test',
+    } as const;
+    await expect(
+      updateOwnerEmail(trustedLoginHeaders, issue, randomUUID(), options),
+    ).rejects.toMatchObject({ code: 'REAUTHENTICATION_REQUIRED' });
     await confirmIdentity();
     const result = await recordManualPayment(
       order.publicId,
@@ -403,26 +424,47 @@ suite('least privilege runtime login', () => {
       { amountMinor: 2000 },
     ]);
     expect((await database.select().from(auditLogs)).length).toBeGreaterThan(0);
+    expect(
+      (await updateOwnerEmail(ownerHeaders, issue, randomUUID(), options)).code,
+    ).toBe('VERIFICATION_REQUESTED');
+    const [pending] = await database.select().from(ownerEmailSettings);
+    expect(
+      (
+        await updateOwnerEmail(
+          ownerHeaders,
+          { action: 'verify', revision: pending.revision, code },
+          randomUUID(),
+          options,
+        )
+      ).code,
+    ).toBe('VERIFIED');
+    const [verified] = await database.select().from(ownerEmailSettings);
+    expect(
+      (
+        await updateOwnerEmail(
+          ownerHeaders,
+          { action: 'enable', revision: verified.revision },
+          randomUUID(),
+          options,
+        )
+      ).code,
+    ).toBe('ENABLED');
+    await expect(
+      runtime.query('DELETE FROM owner_email_settings'),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(
+      runtime.query(
+        'INSERT INTO owner_email_settings(id) SELECT id FROM owner_email_settings WHERE false',
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
     await database.transaction((tx) =>
       enqueueOwnerOrderEmail(
         tx,
         { orderId: order.id, requestId: randomUUID() },
         now,
+        settings,
       ),
     );
-    const settings = readEmailSettings({
-      COMMERCIAL_ORDERS_ENABLED: 'true',
-      EMAIL_NOTIFICATIONS_ENABLED: 'true',
-      EMAIL_PROVIDER_READY: 'true',
-      EMAIL_TEST_CONFIRMED: 'true',
-      EMAIL_PROVIDER: 'resend',
-      RESEND_API_KEY: 're_synthetic-role-test-no-real-network',
-      EMAIL_FROM: 'orders@bakery.example',
-      EMAIL_OWNER_TO: 'owner@example.test',
-      EMAIL_ADMIN_ORIGIN: 'https://bakery.example',
-      EMAIL_SEND_AFTER: '2026-11-01T00:00:00-06:00',
-    });
-    expect(settings).not.toBeNull();
     const transport = vi.fn(async () =>
       Response.json({ id: 'synthetic-provider-id' }),
     );

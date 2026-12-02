@@ -10,6 +10,7 @@ artifacts
 node_modules
 products
 tests
+playwright*.ts
 playwright-report
 test-results
 coverage

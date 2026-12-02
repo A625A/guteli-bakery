@@ -92,6 +92,14 @@ test('keeps an accepted unpaid order and pending notification after an app-conta
       'RECEIPT_TOKEN_SECRET=task6-receipt-secret-at-least-32-bytes',
       '--env',
       'TRUSTED_PROXY_HOPS=1',
+      '--env',
+      'COMMERCIAL_ORDERS_ENABLED=true',
+      '--env',
+      'PAYMENTS_ENABLED=false',
+      '--env',
+      'EMAIL_NOTIFICATIONS_ENABLED=false',
+      '--env',
+      'WHATSAPP_NOTIFICATIONS_ENABLED=false',
       imageName,
     ]);
 
@@ -110,6 +118,7 @@ test('keeps an accepted unpaid order and pending notification after an app-conta
         customerName,
         phone,
         fulfillment: 'delivery',
+        paymentMethod: 'BANK_TRANSFER',
         requestedDate: '2099-12-31',
         deliveryLocation,
         items: [{ productId, quantity: 1 }],

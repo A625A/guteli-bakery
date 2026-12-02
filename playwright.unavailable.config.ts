@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
-import { createHandoffEnvironment } from './playwright.handoff-environment';
+import {
+  createHandoffEnvironment,
+  handoffSecurity,
+} from './playwright.handoff-environment';
 import { requireTestDatabaseUrl } from './src/test/database-url';
 
 const databaseUrlTest = requireTestDatabaseUrl(
@@ -27,6 +30,7 @@ export default defineConfig({
     url: 'http://127.0.0.1:3102',
     reuseExistingServer: false,
     env: {
+      ...handoffSecurity,
       NEXT_PUBLIC_DEMO_MODE: 'false',
       NEXT_PUBLIC_WHATSAPP_DESTINATION: '50255555555',
       COMMERCIAL_ORDERS_ENABLED: 'true', // Existing checkout regression scenarios only.

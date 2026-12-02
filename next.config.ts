@@ -5,7 +5,8 @@ const nextConfig: NextConfig = {
   ...(process.env.NETLIFY === 'true' ? {} : { output: 'standalone' as const }),
   env: {
     GUTELI_DEPLOY_CONTEXT:
-      process.env.NETLIFY === 'true'
+      process.env.NETLIFY === 'true' &&
+      process.env.NETLIFY_PREVIEW_SERVER !== 'true'
         ? (process.env.CONTEXT ?? 'unknown')
         : 'local',
     NEXT_PUBLIC_IMAGE_UPLOAD_TRANSPORT_LIMIT:

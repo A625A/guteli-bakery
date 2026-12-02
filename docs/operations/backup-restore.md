@@ -185,3 +185,61 @@ para alcance, paginación, consistencia y escritura condicional;
 para el dump lógico consistente. Se cotejó también la API instalada
 `@netlify/blobs` 11.1.8. Las guías Oracle existentes siguen describiendo otro
 entorno y otro formato.
+
+## Ejecución aprobada de FINAL PHASE 01B
+
+La primera operación real queda preparada para aprobación. El origen PostgreSQL identificado en la auditoría es el proyecto Neon `late-mouse-14034564`, rama `br-ancient-frog-bc5lavdb` (`main`), base `guteli`. Confirmar esos datos y el endpoint directo antes de solicitar acceso. En Netlify, confirmar Project ID, región `us-east-2` y alcance `site` del store `guteli-product-images`. Inventariar los demás stores por nombre, alcance y propósito mediante la vista **Data & Storage → Blobs** o un listado autorizado de solo lectura. Registrar los stores duraderos de aplicación, incluso si la base tiene cero referencias. Si el store esperado no se lista, documentar la respuesta y el alcance del inventario. Un 401, 403 o 404 ambiguo deja el respaldo pendiente. Un store durable adicional requiere una exportación explícita y una entrada en el inventario. Identificar por separado los datos regenerables del framework.
+
+Antes de operar, completar un registro privado de autorización con origen y lista de stores, ventana Guatemala, operador, cuenta/carpeta independiente, espacio disponible, custodios, Project ID de restauración separado, alcance de los tokens y retención. El rol PostgreSQL debe tener lectura suficiente para todas las tablas y secuencias incluidas. Usar una identidad Netlify de acceso mínimo disponible y comprobar su alcance real. El token del destino debe carecer de acceso al proyecto productivo. Si el plan o los permisos actuales impiden esa separación, registrar el bloqueo antes de crear recursos o conceder permisos. La extracción puede aumentar carga e introducir espera de catálogo y checkout. El archivo contiene datos personales y material de autenticación.
+
+### Exportar, custodiar y recuperar la copia externa
+
+1. Reservar espacio en un volumen local cifrado y privado. Usar el código revisado, Node 22, binarios de PostgreSQL 17 y rutas absolutas canónicas. Crear un archivo de clave nuevo con `keygen`. El dueño confirma que el segundo custodio o canal de recuperación puede leer la clave. Guardar la clave fuera del destino del archivo y de la carpeta de staging.
+2. Cargar el archivo privado de origen de modo `0600` con `GUTELI_BACKUP_DATABASE_URL` y `NETLIFY_BACKUP_TOKEN`. Almacenar la CA fuera del repositorio. Completar las variables de rutas e IDs en la sesión segura. Los parámetros mostrados son rutas e identificadores, y las credenciales solo se leen desde el archivo.
+3. Ejecutar en la ventana acordada. Confirmar `ENCRYPTED_BACKUP_VERIFIED`, recuentos de tablas y objetos, y luego `AUTHENTICATED_ARCHIVE_OK`. Si falla la comparación o el exportador excede la ventana, registrar el fallo y detenerse. Usar un nombre nuevo en el siguiente intento.
+
+```bash
+node --import tsx scripts/backup/cli.ts keygen --key-file "$backup_key_file"
+
+env -u GUTELI_BACKUP_DATABASE_URL -u NETLIFY_BACKUP_TOKEN \
+  node --env-file="$backup_source_env" --import tsx scripts/backup/cli.ts backup \
+  --archive "$backup_archive" --key-file "$backup_key_file" --pg-bin "$pg_bin_dir" \
+  --source-scope site --source-site-id "$backup_source_site_id" \
+  --source-store guteli-product-images --timeout-seconds 120
+
+node --import tsx scripts/backup/cli.ts verify \
+  --archive "$backup_archive" --key-file "$backup_key_file"
+shasum -a 256 "$backup_archive"
+```
+
+4. Transferir solo el archivo cifrado al destino acordado. Conservar el SHA-256 en el registro privado. Descargar o copiar el archivo nuevamente desde el destino a una ruta nueva y comparar su SHA-256 con el original. Verificar el archivo descargado con la clave recuperada del canal separado. Anotar cuándo, desde qué destino y con qué identidad se recuperó. La cuota se calcula con tamaño observado, número de generaciones y espacio libre real.
+
+### Restaurar desde la copia recuperada
+
+1. Crear o asignar, con aprobación, un PostgreSQL 17 nuevo que escuche solo en loopback, use un puerto distinto de 5432 y tenga una base vacía `guteli_restore_*`. El operador comprueba la identidad y el directorio de datos antes de ejecutar. Mantener el destino fuera de servidores de desarrollo compartidos y de la red pública. Crear o asignar un Project ID de Netlify aislado y un store vacío `guteli-restore-*`, con nombre nuevo para cada intento. Una restauración en Neon requiere otro procedimiento.
+2. Usar un archivo privado de destino distinto con `GUTELI_RESTORE_DATABASE_URL` y `NETLIFY_BACKUP_TOKEN`. El CLI usa este mismo nombre de variable para las dos operaciones, por lo que el archivo de destino debe contener exclusivamente el token del proyecto aislado. Confirmar que el ID de destino difiere del productivo y que su cuenta carece de acceso a producción. Usar alcance `site` para este proyecto aislado.
+3. Restaurar desde el archivo recuperado. Aceptar el ensayo cuando se registre `ISOLATED_RESTORE_AND_COMPARISON_OK`, el journal coincida, las huellas de filas concilien y coincidan claves, tamaños, metadatos y bytes de objetos. Registrar tiempos, tanto de recuperación externa como de restauración. Si una parte falla, preservar el destino parcial sin conectarlo a ninguna aplicación. Reintentar en un par nuevo con aprobación.
+
+```bash
+test -n "$backup_source_site_id" &&
+test -n "$backup_restore_site_id" &&
+test "$backup_restore_site_id" != "$backup_source_site_id" &&
+env -u GUTELI_RESTORE_DATABASE_URL -u NETLIFY_BACKUP_TOKEN \
+  node --env-file="$backup_restore_env" --import tsx scripts/backup/cli.ts restore \
+  --archive "$backup_downloaded_archive" --key-file "$backup_key_file" \
+  --pg-bin "$pg_bin_dir" --destination-scope site \
+  --destination-site-id "$backup_restore_site_id" \
+  --destination-store "$backup_restore_store" --mode ISOLATED_EMPTY_RESTORE
+```
+
+El dueño valida custodia y disponibilidad del material de MFA. Si se autoriza una prueba posterior con aplicación restaurada, mantenerla privada, con workers apagados, y controlar la revocación de sesiones recuperadas antes de permitir acceso. Registrar roles y ACL reconstruibles por separado. Los límites de un solo store, las diferencias de permisos y los objetos excluidos deben quedar explícitos en el acta del ensayo.
+
+### Destinos externos sin nueva contratación
+
+| Opción                                            | Capacidad y custodia                                                                               | Condición para usarla                                                                                                                                                  |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Disco externo que ya posea el negocio             | Espacio libre medido. Custodia física fuera del equipo de trabajo y desconexión después de copiar. | Mantener el archivo AES-256-GCM, guardar la clave aparte y confirmar que otro custodio puede recuperar la copia.                                                       |
+| Google Drive de una cuenta autorizada del negocio | Hasta 15 GB sin pago, compartidos con Gmail y Fotos.                                               | Carpeta restringida, 2FA, cuota libre comprobada y descarga de verificación. [Cuota de Google](https://support.google.com/accounts/answer/6374270?hl=es)               |
+| OneDrive de una cuenta autorizada del negocio     | 5 GB sin pago, compartidos con otros servicios de Microsoft.                                       | Carpeta restringida, 2FA, cuota libre comprobada y descarga de verificación. [Cuota de Microsoft](https://support.microsoft.com/en-us/onedrive/microsoft-storage-faqs) |
+
+Preferir un disco existente bajo custodia separada y, si el dueño lo aprueba y hay espacio, una segunda copia cifrada en Drive o OneDrive. Las carpetas sincronizadas pueden propagar borrados. La retención debe cubrir varias generaciones y contemplar recuperación sin la cuenta de Netlify o Neon. Guardar fuera de esas cuentas la evidencia de huellas y los contactos de custodia.

@@ -60,7 +60,7 @@ export function MfaChallenge({
           ? 'Introduce un código de tu autenticador para seguir usando el panel.'
           : 'Introduce un código de tu autenticador o un código de recuperación.'}
       </p>
-      <form onSubmit={verifyTotp}>
+      <form method="post" action="/admin/login" onSubmit={verifyTotp}>
         <label>
           Código de verificación
           <input
@@ -86,7 +86,7 @@ export function MfaChallenge({
         </button>
       </form>
       {!activeSession && (
-        <form onSubmit={verifyBackupCode}>
+        <form method="post" action="/admin/login" onSubmit={verifyBackupCode}>
           <label>
             Código de recuperación
             <input

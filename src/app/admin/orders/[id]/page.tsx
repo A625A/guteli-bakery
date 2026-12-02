@@ -1,3 +1,7 @@
+import {
+  LEGACY_OWNER_EMAIL_EVENT,
+  OWNER_EMAIL_EVENT,
+} from '@/server/notifications/email-outbox';
 import { PaymentMethodForm } from '@/components/admin/PaymentMethodForm';
 import { PaymentVerificationForm } from '@/components/admin/PaymentVerificationForm';
 import {
@@ -272,7 +276,8 @@ export default async function AdminOrderDetailPage({
           <ul>
             {order.notifications.map((notification) => (
               <li key={`${notification.eventType}-${notification.createdAt}`}>
-                {notification.eventType === 'OWNER_ORDER_EMAIL'
+                {notification.eventType === LEGACY_OWNER_EMAIL_EVENT ||
+                notification.eventType === OWNER_EMAIL_EVENT
                   ? 'Correo de respaldo a la tienda'
                   : notification.eventType === 'CUSTOMER_ORDER_CREATED'
                     ? 'Cliente'

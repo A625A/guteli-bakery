@@ -43,3 +43,7 @@ Append-only record of project-level engineering decisions.
 **Decision:** Replace the former separate homepage/menu, cart, order-handoff, and final-quality milestones with one authorized Milestone 2 that delivers the complete usable customer journey and proportional evidence.
 
 **Result:** The approved foundation remains intact. Milestone 2 may implement the complete static customer experience, but no public deployment, backend, payment integration, WhatsApp bot/API, CMS, authentication, inventory system, or multi-tenant platform is authorized.
+
+## 2026-11-29 — Destinatario de respaldo gestionado desde el panel
+
+**Decisión.** OWNER verifica la posesión del correo desde el panel y lo activa con MFA reciente. PostgreSQL conserva una fila de configuración y una revisión de activación. Cada evento de correo nuevo queda vinculado a esa revisión. El nuevo tipo de evento queda fuera de la selección de versiones anteriores del worker. Se mantiene la aprobación operativa del servicio para enviar pedidos. Los detalles están en el [runbook de correo](../../docs/operations/owner-email.md).

@@ -294,26 +294,77 @@ export async function runtimeRoleSmoke(pool: Pool, expectedRole: string) {
       await import('../../src/server/notifications/email-worker');
     const { readEmailSettings } =
       await import('../../src/server/notifications/email-settings');
+    const { updateOwnerEmail } =
+      await import('../../src/server/notifications/manage-owner-email');
+    const { ownerEmailSettings } = await import('../../src/server/db/schema');
+    const env = {
+      GUTELI_DEPLOY_CONTEXT: 'production',
+      DEPLOYMENT_PLATFORM: 'netlify',
+      COMMERCIAL_ORDERS_ENABLED: 'true',
+      EMAIL_NOTIFICATIONS_ENABLED: 'true',
+      EMAIL_PROVIDER_READY: 'true',
+      EMAIL_SETTINGS_TEST_ENABLED: 'true',
+      EMAIL_TEST_CONFIRMED: 'true',
+      EMAIL_PROVIDER: 'resend',
+      RESEND_API_KEY: 're_synthetic-role-test-no-real-network',
+      EMAIL_FROM: 'orders@bakery.example',
+      EMAIL_ADMIN_ORIGIN: origin,
+      EMAIL_SEND_AFTER: '2026-11-01T00:00:00-06:00',
+    };
+    const settings = readEmailSettings(env);
+    assert.ok(settings);
+    let code = '';
+    const options = {
+      env,
+      fetchImpl: (async (_, init) => {
+        const message = JSON.parse(String(init?.body));
+        code = /: ([\w-]{22})\n/.exec(message.text)![1];
+        return Response.json({ id: 'synthetic-verification-email' });
+      }) satisfies typeof fetch,
+    };
+    const [initialEmailSettings] = await db.select().from(ownerEmailSettings);
+    const issue = await updateOwnerEmail(
+      ownerHeaders,
+      {
+        action: 'request-verification',
+        revision: initialEmailSettings.revision,
+        email: 'owner@example.test',
+      },
+      randomUUID(),
+      options,
+    );
+    assert.equal(issue.code, 'VERIFICATION_REQUESTED');
+    const [pending] = await db.select().from(ownerEmailSettings);
+    const verification = await updateOwnerEmail(
+      ownerHeaders,
+      {
+        action: 'verify',
+        revision: pending.revision,
+        code,
+      },
+      randomUUID(),
+      options,
+    );
+    assert.equal(verification.code, 'VERIFIED');
+    const [verified] = await db.select().from(ownerEmailSettings);
+    const enabled = await updateOwnerEmail(
+      ownerHeaders,
+      {
+        action: 'enable',
+        revision: verified.revision,
+      },
+      randomUUID(),
+      options,
+    );
+    assert.equal(enabled.code, 'ENABLED');
     await db.transaction((tx) =>
       enqueueOwnerOrderEmail(
         tx,
         { orderId: order.id, requestId: randomUUID() },
         now,
+        settings,
       ),
     );
-    const settings = readEmailSettings({
-      COMMERCIAL_ORDERS_ENABLED: 'true',
-      EMAIL_NOTIFICATIONS_ENABLED: 'true',
-      EMAIL_PROVIDER_READY: 'true',
-      EMAIL_TEST_CONFIRMED: 'true',
-      EMAIL_PROVIDER: 'resend',
-      RESEND_API_KEY: 're_synthetic-role-test-no-real-network',
-      EMAIL_FROM: 'orders@bakery.example',
-      EMAIL_OWNER_TO: 'owner@example.test',
-      EMAIL_ADMIN_ORIGIN: origin,
-      EMAIL_SEND_AFTER: '2026-11-01T00:00:00-06:00',
-    });
-    assert.ok(settings);
     let simulatedSends = 0;
     const outcome = await processNextOwnerEmail({
       database: db,

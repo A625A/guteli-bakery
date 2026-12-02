@@ -1,6 +1,12 @@
 # Current Task
 
-Updated: 2026-07-21
+Updated: 2026-11-29
+
+## FINAL PHASE 02 — Configuración de la tienda
+
+Preparar el candidato local del correo de respaldo que gestiona OWNER. El procedimiento, las guardas de Resend y la migración 0019 se mantienen en [Correo de respaldo](../../docs/operations/owner-email.md) y [Migración de Configuración de la tienda](../../docs/operations/despliegue-owner-settings.md). El candidato parte de `a01c15f`. La evaluación de FINAL PHASE 01 conserva los bloqueos productivos de aislamiento, recuperación y publicación por SHA. Comercio, correo real, pagos automáticos, mapas y WhatsApp automático siguen fuera de la activación de esta fase.
+
+Las secciones siguientes conservan el historial de los hitos del catálogo.
 
 ## Objective
 

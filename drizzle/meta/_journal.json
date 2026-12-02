@@ -134,6 +134,13 @@
       "when": 1794456224795,
       "tag": "0018_admin_trusted_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795976184421,
+      "tag": "0019_owner_email_settings",
+      "breakpoints": true
     }
   ]
 }

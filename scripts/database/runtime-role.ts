@@ -100,6 +100,7 @@ export const runtimeTablePrivileges = {
   rate_limit_buckets: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
   audit_logs: ['SELECT', 'INSERT'],
   outbox_events: ['SELECT', 'INSERT', 'UPDATE'],
+  owner_email_settings: ['SELECT', 'UPDATE'],
   order_whatsapp_consents: ['SELECT', 'INSERT'],
   whatsapp_suppressions: ['SELECT', 'INSERT', 'UPDATE'],
   whatsapp_delivery_receipts: ['SELECT', 'INSERT'],
