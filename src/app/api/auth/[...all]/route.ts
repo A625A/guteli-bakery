@@ -15,6 +15,38 @@ import {
 
 const handlers = toNextJsHandler(auth);
 
+const jsonCredentials = new Set([
+  'token',
+  'sessionToken',
+  'accessToken',
+  'refreshToken',
+  'idToken',
+  'password',
+  'currentPassword',
+  'newPassword',
+]);
+
+async function browserAuthResponse(response: Response) {
+  if (!response.headers.get('content-type')?.includes('application/json')) {
+    return response;
+  }
+
+  const headers = new Headers(response.headers);
+  headers.delete('content-length');
+  headers.delete('content-encoding');
+  headers.set('cache-control', 'private, no-store');
+  // Better Auth uses these values internally. Only its HttpOnly cookie carries
+  // the session to the browser. Enrollment still needs its one-time artifacts.
+  const body = JSON.stringify(await response.json(), (key, value: unknown) =>
+    jsonCredentials.has(key) ? undefined : value,
+  );
+  return new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 function hasCookie(cookieHeader: string | null, name: string) {
   if (!cookieHeader) return false;
 
@@ -37,7 +69,7 @@ function unavailableAuthResponse() {
 }
 export async function GET(request: Request) {
   try {
-    return await handlers.GET(request);
+    return await browserAuthResponse(await handlers.GET(request));
   } catch {
     return unavailableAuthResponse();
   }
@@ -80,7 +112,7 @@ async function post(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    return await post(request);
+    return await browserAuthResponse(await post(request));
   } catch (error) {
     if (error instanceof BoundedJsonBodyError && error.kind === 'too_large') {
       return Response.json(

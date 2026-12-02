@@ -2,7 +2,7 @@
 
 El deploy histórico `3d6af97` exige exactamente 17 entradas. Conserva ese ID para un incidente que ocurra antes de avanzar el esquema y comprueba de nuevo sus guardas. Con 20 entradas devolverá 503 en `/readyz`.
 
-El artefacto de recuperación `8be8753b1205435624e96cddee7c5b96b2ad80ed` se basa en `a01c15f`, anterior a Owner Settings. Usa los SQL y el journal definitivos. Exige las 20 entradas exactas, la fecha de 0019, el registro de configuración accesible por el LOGIN de runtime y el almacenamiento disponible. Su paquete de Netlify excluye el worker de correo. Conserva las rutas administrativas y el registro de pagos manuales existentes.
+El artefacto de recuperación `854ba8333b2660c11ebd9aaaf9faab589d0ff7c3` se basa en `a01c15f`, anterior a Owner Settings. Usa los SQL y el journal definitivos. Exige las 20 entradas exactas, la fecha de 0019, el registro de configuración accesible por el LOGIN de runtime y el almacenamiento disponible. Su paquete de Netlify excluye el worker de correo. Conserva las rutas administrativas y el registro de pagos manuales existentes.
 
 ## Preparar antes de autorizar las migraciones
 
@@ -14,7 +14,7 @@ El artefacto de recuperación `8be8753b1205435624e96cddee7c5b96b2ad80ed` se basa
 ## Conmutar tras un fallo
 
 1. Mantener Netlify bloqueado y los builds detenidos. Registrar hora, deploy activo, síntomas y estado del journal. Mantener DEMO activa y apagados pedidos, pagos automáticos, correo comercial, `EMAIL_SETTINGS_TEST_ENABLED`, WhatsApp, Geoapify y tarifas automáticas. Mantener fuera del runtime el migrador y `EMAIL_OWNER_TO`.
-2. Verificar el recuento, el orden y las huellas del journal mediante la conexión directa autorizada. Para 17 entradas verificadas, evaluar el deploy histórico aprobado. Para las 20 entradas exactas, usar exclusivamente el ID ya ensayado para `8be8753`. Si hay divergencias o solo 18 o 19 entradas, detener la conmutación y conciliar el journal sobre una copia aislada. Cualquier avance posterior del esquema requiere autorización específica.
+2. Verificar el recuento, el orden y las huellas del journal mediante la conexión directa autorizada. Para 17 entradas verificadas, evaluar el deploy histórico aprobado. Para las 20 entradas exactas, usar exclusivamente el ID ya ensayado para `854ba83`. Si hay divergencias o solo 18 o 19 entradas, detener la conmutación y conciliar el journal sobre una copia aislada. Cualquier avance posterior del esquema requiere autorización específica.
 3. En el proyecto confirmado, publicar y bloquear el ID de recuperación autorizado mediante `lockDeploy`. Confirmar que la publicación automática y los builds siguen detenidos. Conservar la base, su journal, los mismos secretos de sesión, el almacenamiento de imágenes y los registros financieros.
 4. Verificar el ID servido, `/health`, `/readyz`, inicio y menú. El propietario verifica autenticación y MFA personalmente. Verificar en modo lectura un pedido histórico, el estado de pago y su evento de auditoría. Revisar outbox y logs para confirmar que no hubo envíos. Registrar evidencia redactada de terminación.
 5. Si falla la recuperación de aplicación, retener el estado de Neon y reunir evidencia para una corrección hacia adelante. Cualquier restauración de base se ensaya primero en otro destino y concilia escrituras posteriores al respaldo antes de considerar un cambio de origen. Preservar íntegros migraciones, pedidos y eventos financieros. Nunca editar el journal, purgar pagos ni revertir SQL en sitio para recuperar readiness.
