@@ -47,7 +47,12 @@ export function PasswordChangeForm({ setup = true }: { setup?: boolean }) {
   }
 
   return (
-    <form className="admin-auth-card" onSubmit={submit}>
+    <form
+      method="post"
+      action="/admin/login"
+      className="admin-auth-card"
+      onSubmit={submit}
+    >
       {setup && (
         <>
           <h1>Cambia tu contraseña</h1>

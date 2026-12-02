@@ -43,14 +43,18 @@ export function LoginForm() {
   }
 
   return (
-    <form className="admin-auth-card" onSubmit={submit}>
+    <form
+      method="post"
+      action="/admin/login"
+      className="admin-auth-card"
+      onSubmit={submit}
+    >
       <h1>Acceso administrativo</h1>
       <p>Ingresa con tu cuenta administrativa para continuar.</p>
       <label>
         Correo electrónico
         <input
           autoComplete="username"
-          name="email"
           onChange={(event) => setEmail(event.target.value)}
           required
           type="email"
@@ -61,7 +65,6 @@ export function LoginForm() {
         Contraseña
         <input
           autoComplete="current-password"
-          name="password"
           onChange={(event) => setPassword(event.target.value)}
           required
           type="password"

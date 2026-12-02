@@ -35,7 +35,7 @@ export function SecurityStepUp({
     <section className="admin-panel" aria-label="Confirmar mi identidad">
       <h2>Confirmar mi identidad</h2>
       <p>{description}</p>
-      <form onSubmit={verify}>
+      <form method="post" action="/admin/login" onSubmit={verify}>
         <label>
           Código del autenticador
           <input

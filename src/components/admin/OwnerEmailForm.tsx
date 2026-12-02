@@ -136,7 +136,11 @@ export function OwnerEmailForm({ initial }: { initial: OwnerEmailStatus }) {
           Al solicitar un código se pausan los avisos. Puedes activarlos después
           de verificar la dirección.
         </p>
-        <form onSubmit={requestVerification}>
+        <form
+          method="post"
+          action="/admin/login"
+          onSubmit={requestVerification}
+        >
           <label htmlFor="owner-backup-email">Correo de respaldo</label>
           <input
             id="owner-backup-email"
@@ -155,7 +159,7 @@ export function OwnerEmailForm({ initial }: { initial: OwnerEmailStatus }) {
         </form>
       </details>
       {settings.verification === 'pending' && (
-        <form onSubmit={verify}>
+        <form method="post" action="/admin/login" onSubmit={verify}>
           <label htmlFor="owner-email-code">Código del correo</label>
           <input
             id="owner-email-code"
