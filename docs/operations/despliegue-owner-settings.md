@@ -1,6 +1,6 @@
 # Migración de Configuración de la tienda
 
-El procedimiento aplica al candidato consolidado de FINAL PHASE 02B para revisión en FINAL PHASE 03. La última inspección de la fase anterior encontró 17 entradas válidas (0000–0016) en Neon. Verifica el estado efectivo antes de preparar la ventana. Se requieren aprobaciones separadas para publicación en Git, operaciones en producción, despliegue y cualquier prueba real de Resend.
+El procedimiento aplica al candidato consolidado de FINAL PHASE 02B para revisión en FINAL PHASE 03. La última inspección de la fase anterior encontró 17 entradas válidas (0000–0016) en Neon. Verifica el estado efectivo antes de preparar la ventana. La fusión, la migración y la publicación controlada se autorizan en una única solicitud con el alcance de cada operación. Cualquier prueba real de Resend requiere una autorización propia.
 
 ## Identificar el candidato consolidado
 

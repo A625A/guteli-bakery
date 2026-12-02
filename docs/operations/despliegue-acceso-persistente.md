@@ -2,7 +2,7 @@
 
 Para preparar FINAL PHASE 03, aplica la [secuencia de correo, migraciones y permisos del candidato consolidado](despliegue-owner-settings.md). Esta página conserva la aceptación del acceso persistente.
 
-Este procedimiento complementa el [informe de preparación](../audits/2026-11-11-prompt3-readiness.md) y sustituye el orden anterior que terminaba en la migración 0017. Registrar el responsable, la hora, el resultado y el SHA de cada operación. La publicación en Git y el despliegue en Netlify tienen autorizaciones distintas.
+Este procedimiento complementa el [informe de preparación](../audits/2026-11-11-prompt3-readiness.md) y sustituye el orden anterior que terminaba en la migración 0017. Registrar el responsable, la hora, el resultado y el SHA de cada operación. La solicitud agrupada identifica el alcance de la fusión en Git, la migración y la publicación en Netlify.
 
 ## Control vigente de FINAL PHASE 01B
 
