@@ -1,3 +1,4 @@
+import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const handlers = vi.hoisted(() => ({
@@ -45,6 +46,36 @@ describe('the browser authentication response', () => {
     expect(response.headers.get('set-cookie')).toContain('Secure; HttpOnly');
     expect(response.headers.get('content-length')).toBeNull();
     expect(await response.json()).toEqual({ user: { id: 'fixture' } });
+  });
+
+  it('passes the body and metadata of a proxied NextRequest to Better Auth', async () => {
+    const url = 'https://example.test/api/auth/sign-in/email';
+    const body = 'email=fixture%40example.test';
+    const incoming = new NextRequest(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body,
+    });
+    const proxiedRequest = new Proxy(incoming, {
+      get(target, property) {
+        return Reflect.get(target, property, target);
+      },
+    });
+    handlers.POST.mockImplementation(async (request: Request) => {
+      expect(request.url).toBe(url);
+      expect(request.method).toBe('POST');
+      expect(request.headers.get('content-type')).toBe(
+        'application/x-www-form-urlencoded',
+      );
+      expect(await request.text()).toBe(body);
+      return Response.json({ twoFactorRedirect: true });
+    });
+
+    const response = await POST(proxiedRequest);
+
+    expect(response.status).toBe(200);
+    expect(handlers.POST).toHaveBeenCalledOnce();
+    expect(await response.json()).toEqual({ twoFactorRedirect: true });
   });
 
   it('omits nested credentials from GET responses without removing session state', async () => {

@@ -96,7 +96,7 @@ The customer-facing flow stays intentionally simple while persistence, administr
 
 ## Run Locally
 
-Requirements: Node.js 22.13+ (Node 22 LTS recommended) and npm 10+. Use only a disposable local database and fictitious data for the commands below. The Node development workflow does not require Docker if PostgreSQL 17 is already available locally.
+Requirements: Node.js 24 (see `.nvmrc`) and npm 10+. Use only a disposable local database and fictitious data for the commands below. The Node development workflow does not require Docker if PostgreSQL 17 is already available locally.
 
 ```bash
 npm ci

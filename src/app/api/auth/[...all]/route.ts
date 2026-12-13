@@ -90,8 +90,15 @@ async function post(request: Request) {
   }
 
   const body = await readBoundedBytes(request, 16 * 1024);
-  // Preserve the library's JSON/form parsing and all original request metadata.
-  const response = await handlers.POST(new Request(request, { body }));
+  // Next.js can wrap the incoming Request in a proxy whose internal slots
+  // are inaccessible to the native Request constructor.
+  const authRequest = new Request(request.url, {
+    method: request.method,
+    headers: request.headers,
+    body,
+    signal: request.signal,
+  });
+  const response = await handlers.POST(authRequest);
   // Native issuance and our finalizer can set the same root-scoped cookie. Emit
   // only its authoritative final value, including deletion, across server adapters.
   const raw = response.headers.get('set-cookie');
