@@ -3,7 +3,7 @@
   publish = ".next"
 
 [build.environment]
-  NODE_VERSION = "22"
+  NODE_VERSION = "24"
   NEXT_PUBLIC_DEMO_MODE = "true"
   DEPLOYMENT_PLATFORM = "netlify"
 
