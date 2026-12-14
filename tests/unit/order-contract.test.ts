@@ -87,19 +87,11 @@ describe('createOrderRequestSchema', () => {
     }
   });
 
-  it('rejects invalid calendar dates and a date before Guatemala local advance time', () => {
-    vi.setSystemTime(new Date('2026-08-29T05:30:00.000Z'));
-
+  it('accepts a historical calendar date for an idempotent replay and rejects invalid dates', () => {
     expect(
       createOrderRequestSchema.safeParse({
         ...validRequest(),
         requestedDate: '2026-08-29',
-      }).success,
-    ).toBe(false);
-    expect(
-      createOrderRequestSchema.safeParse({
-        ...validRequest(),
-        requestedDate: '2026-08-30',
       }).success,
     ).toBe(true);
     expect(

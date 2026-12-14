@@ -116,7 +116,6 @@ describe('persistent menu', () => {
       quantityUnknown: 'Cantidad por confirmar',
       deliveryCost: 'Costo de envío por confirmar según ubicación',
       confirmation: 'El pedido queda sujeto a confirmación por WhatsApp',
-      pickupInformation: 'Solicita información de recogida por WhatsApp',
     });
   });
 });

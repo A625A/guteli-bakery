@@ -12,7 +12,10 @@ import {
 } from '@/server/config/order-security-env';
 import { errorResponse, type PublicError } from '@/server/http/error-response';
 import { getRequestId } from '@/server/observability/request-id';
-import { CreateOrderError, createOrder } from '@/server/orders/create-order';
+import {
+  CreateOrderError,
+  createCustomerOrder,
+} from '@/server/orders/create-order';
 import type { PublicOrderErrorCode } from '@/server/orders/errors';
 import type { OrdersDatabase } from '@/server/orders/types';
 import {
@@ -129,6 +132,17 @@ function safeFieldErrors(
 
 function orderErrorResponse(error: CreateOrderError, requestId: string) {
   switch (error.code) {
+    case 'VALIDATION_ERROR':
+      return validationResponse(requestId);
+    case 'PICKUP_UNAVAILABLE':
+      return validationResponse(requestId, {
+        fulfillment: 'Solo se aceptan pedidos con entrega.',
+      });
+    case 'ORDER_DATE_TOO_SOON':
+      return validationResponse(requestId, {
+        requestedDate:
+          'Pide con al menos dos días de anticipación en Guatemala.',
+      });
     case 'DELIVERY_QUOTE_STALE':
       return postErrorResponse(
         {
@@ -253,7 +267,7 @@ export function createPostOrderHandler(
         parsedRequest.data.phone,
       );
 
-      const result = await createOrder({
+      const result = await createCustomerOrder({
         clock: dependencies.now,
         request: parsedRequest.data,
         idempotencyKey: idempotencyKey.toLowerCase(),

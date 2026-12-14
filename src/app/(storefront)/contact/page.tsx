@@ -56,7 +56,7 @@ export default function ContactPage() {
           <h2 id="contact-guidance-title">Información por confirmar</h2>
           <ul>
             <li>{operationalCopy.deliveryCost}</li>
-            <li>{operationalCopy.pickupInformation}</li>
+            <li>Solo entregas.</li>
             <li>{operationalCopy.confirmation}</li>
           </ul>
         </section>

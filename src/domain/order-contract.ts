@@ -3,7 +3,7 @@ import { deliveryPointSchema } from './delivery';
 import { whatsappDestination } from './whatsapp-consent';
 import { paymentMethods, methodMatchesFulfillment } from './payment-method';
 
-import { addCalendarDays, getMinimumOrderDate } from '@/lib/date';
+import { addCalendarDays } from '@/lib/date';
 
 const anyControlCharacter = /[\u0000-\u001f\u007f-\u009f]/;
 const disallowedMultilineControlCharacter =
@@ -67,10 +67,7 @@ const isoLocalDateSchema = z
       }
     },
     { message: 'Expected a valid ISO calendar date.' },
-  )
-  .refine((value) => value >= getMinimumOrderDate(), {
-    message: 'Requested date is before the minimum order date.',
-  });
+  );
 
 const deliveryLocationSchema = safeText(
   orderRequestFieldLimits.deliveryLocation,

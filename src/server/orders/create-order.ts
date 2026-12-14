@@ -38,6 +38,7 @@ import type { LockedProduct, PersistedOrder } from './repository';
 import { hashCreateOrderRequest } from './request-hash';
 import { consumeFixedWindowRateLimit } from '@/server/security/rate-limit';
 import { createHmacSubject } from '@/server/security/client-subject';
+import { getMinimumOrderDate } from '@/lib/date';
 import type {
   CreateOrderInput,
   CreateOrderResult,
@@ -50,6 +51,8 @@ const MAX_IDENTIFIER_ATTEMPTS = 5;
 
 type OrderErrorCode =
   | 'VALIDATION_ERROR'
+  | 'PICKUP_UNAVAILABLE'
+  | 'ORDER_DATE_TOO_SOON'
   | 'DELIVERY_QUOTE_STALE'
   | 'IDEMPOTENCY_CONFLICT'
   | 'INTERNAL_ERROR'
@@ -479,6 +482,7 @@ async function persistOrder(
 async function createOrderInTransaction(
   input: CreateOrderInput,
   dependencies: ResolvedDependencies,
+  validateNewOrder?: () => void,
 ) {
   const requestHash = hashCreateOrderRequest(input.request);
   const deliveryService = input.deliveryService ?? getDeliveryService();
@@ -542,6 +546,7 @@ async function createOrderInTransaction(
       );
     }
 
+    validateNewOrder?.();
     if (invalidQuote) throw new CreateOrderError('DELIVERY_QUOTE_STALE');
     if (input.request.deliveryQuote) {
       // A quote can expire while waiting for idempotency/catalog locks.
@@ -606,6 +611,7 @@ async function createOrderInTransaction(
 
 export async function createOrder(
   input: CreateOrderInput,
+  validateNewOrder?: () => void,
 ): Promise<CreateOrderResult> {
   if (
     !paymentMethods.includes(input.request.paymentMethod) ||
@@ -620,7 +626,11 @@ export async function createOrder(
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      return await createOrderInTransaction(input, dependencies);
+      return await createOrderInTransaction(
+        input,
+        dependencies,
+        validateNewOrder,
+      );
     } catch (error) {
       if (isIdempotencyRace(error) && attempt === 0) continue;
       throw error;
@@ -628,4 +638,18 @@ export async function createOrder(
   }
 
   throw new CreateOrderError('INTERNAL_ERROR');
+}
+
+export function createCustomerOrder(input: CreateOrderInput) {
+  return createOrder(input, () => {
+    if (input.request.fulfillment !== 'delivery') {
+      throw new CreateOrderError('PICKUP_UNAVAILABLE');
+    }
+    if (
+      input.request.requestedDate <
+      getMinimumOrderDate(input.clock?.() ?? new Date())
+    ) {
+      throw new CreateOrderError('ORDER_DATE_TOO_SOON');
+    }
+  });
 }

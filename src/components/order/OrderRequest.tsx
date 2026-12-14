@@ -34,7 +34,7 @@ import { checkoutSession } from '@/lib/checkout-session';
 const initialValues: OrderFormValues = {
   name: '',
   phone: '',
-  fulfillment: 'pickup',
+  fulfillment: 'delivery',
   paymentMethod: '',
   requestedDate: '',
   location: '',
@@ -105,31 +105,6 @@ export function OrderRequest({ embedded = false }: { embedded?: boolean }) {
     resetError();
   }
 
-  function changeFulfillment(fulfillment: OrderFormValues['fulfillment']) {
-    const nextValues = {
-      ...values,
-      fulfillment,
-      paymentMethod:
-        values.paymentMethod &&
-        methodMatchesFulfillment(
-          values.paymentMethod,
-          fulfillment === 'pickup' ? 'PICKUP' : 'DELIVERY',
-        )
-          ? values.paymentMethod
-          : ('' as const),
-    };
-    setDeliverySelection(null);
-    setDeliveryPending(false);
-
-    setValues(nextValues);
-    resetError();
-    setErrors((currentErrors) =>
-      Object.keys(currentErrors).length > 0
-        ? validateOrder(nextValues, minimumDate)
-        : currentErrors,
-    );
-  }
-
   async function sendOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (
@@ -166,17 +141,16 @@ export function OrderRequest({ embedded = false }: { embedded?: boolean }) {
     }
 
     const baseRequest = buildCreateOrderRequest(values, lines);
-    const request =
-      values.fulfillment === 'delivery' && deliverySelection
-        ? {
-            ...baseRequest,
-            deliveryPoint: deliverySelection.point,
-            deliveryConfirmed: true as const,
-            ...(deliverySelection.token
-              ? { deliveryQuote: deliverySelection.token }
-              : {}),
-          }
-        : baseRequest;
+    const request = deliverySelection
+      ? {
+          ...baseRequest,
+          deliveryPoint: deliverySelection.point,
+          deliveryConfirmed: true as const,
+          ...(deliverySelection.token
+            ? { deliveryQuote: deliverySelection.token }
+            : {}),
+        }
+      : baseRequest;
     inFlightRef.current = true;
     setErrors({});
     setCheckoutState({ kind: 'SUBMITTING' });
@@ -355,69 +329,37 @@ export function OrderRequest({ embedded = false }: { embedded?: boolean }) {
 
             <fieldset className="order-form__section" disabled={submitting}>
               <legend>Entrega del pedido</legend>
-              <div className="fulfillment-options">
-                <label data-selected={values.fulfillment === 'pickup'}>
-                  <input
-                    type="radio"
-                    name="fulfillment"
-                    value="pickup"
-                    required
-                    checked={values.fulfillment === 'pickup'}
-                    onChange={() => changeFulfillment('pickup')}
-                  />
-                  <span>Recogida</span>
-                </label>
-                <label data-selected={values.fulfillment === 'delivery'}>
-                  <input
-                    type="radio"
-                    name="fulfillment"
-                    value="delivery"
-                    required
-                    checked={values.fulfillment === 'delivery'}
-                    onChange={() => changeFulfillment('delivery')}
-                  />
-                  <span>Envío</span>
-                </label>
-              </div>
               <p className="fulfillment-guidance">
-                {values.fulfillment === 'pickup'
-                  ? operationalCopy.pickupInformation
-                  : operationalCopy.deliveryCost}
+                Solo entregas. {operationalCopy.deliveryCost}.
               </p>
-              {values.fulfillment === 'delivery' ? (
-                <div className="form-field">
-                  <label htmlFor="order-location">Ubicación o dirección</label>
-                  <textarea
-                    id="order-location"
-                    name="location"
-                    rows={3}
-                    autoComplete="street-address"
-                    required
-                    value={values.location}
-                    aria-invalid={Boolean(errors.location)}
-                    aria-describedby={
-                      errors.location ? 'order-location-error' : undefined
-                    }
-                    onChange={(event) =>
-                      setField('location', event.target.value)
-                    }
-                  />
-                  {errors.location ? (
-                    <p className="form-field__error" id="order-location-error">
-                      {errors.location}
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
-              {values.fulfillment === 'delivery' ? (
-                <DeliveryLocation
-                  key={values.location}
-                  address={values.location}
-                  subtotal={subtotal}
-                  onChange={setDeliverySelection}
-                  onPendingChange={setDeliveryPending}
+              <div className="form-field">
+                <label htmlFor="order-location">Ubicación o dirección</label>
+                <textarea
+                  id="order-location"
+                  name="location"
+                  rows={3}
+                  autoComplete="street-address"
+                  required
+                  value={values.location}
+                  aria-invalid={Boolean(errors.location)}
+                  aria-describedby={
+                    errors.location ? 'order-location-error' : undefined
+                  }
+                  onChange={(event) => setField('location', event.target.value)}
                 />
-              ) : null}
+                {errors.location ? (
+                  <p className="form-field__error" id="order-location-error">
+                    {errors.location}
+                  </p>
+                ) : null}
+              </div>
+              <DeliveryLocation
+                key={values.location}
+                address={values.location}
+                subtotal={subtotal}
+                onChange={setDeliverySelection}
+                onPendingChange={setDeliveryPending}
+              />
               <div className="form-field">
                 <label htmlFor="order-requestedDate">Fecha solicitada</label>
                 <input
@@ -438,7 +380,8 @@ export function OrderRequest({ embedded = false }: { embedded?: boolean }) {
                   }
                 />
                 <p className="form-field__help" id="order-date-help">
-                  Disponible a partir del {minimumDate}.
+                  Pide con al menos {siteConfig.advanceDays} días de
+                  anticipación. Disponible a partir del {minimumDate}.
                 </p>
                 {errors.requestedDate ? (
                   <p
@@ -469,10 +412,7 @@ export function OrderRequest({ embedded = false }: { embedded?: boolean }) {
               <legend>Método de pago</legend>
               {paymentMethods
                 .filter((method) =>
-                  methodMatchesFulfillment(
-                    method,
-                    values.fulfillment === 'pickup' ? 'PICKUP' : 'DELIVERY',
-                  ),
+                  methodMatchesFulfillment(method, 'DELIVERY'),
                 )
                 .map((method) => (
                   <label key={method} className="order-privacy">
@@ -496,8 +436,8 @@ export function OrderRequest({ embedded = false }: { embedded?: boolean }) {
                 ))}
               <p id="payment-help">
                 Elegir un método no realiza un cobro. El dueño verificará el
-                pago manualmente. Si eliges transferencia, la tienda coordinará
-                las instrucciones después de confirmar el pedido.
+                pago manualmente. Si eliges transferencia, Peter te enviará las
+                instrucciones por WhatsApp tras confirmar el pedido.
               </p>
               {errors.paymentMethod ? (
                 <p id="payment-method-error" className="form-field__error">

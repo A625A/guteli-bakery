@@ -9,6 +9,8 @@ vi.mock('server-only', () => ({}));
 
 import { createPostOrderHandler } from '@/app/api/orders/route';
 import { categories, orders, products } from '@/server/db/schema';
+import { createOrder } from '@/server/orders/create-order';
+import { createHmacSubject } from '@/server/security/client-subject';
 import { publicOrderErrorCodes } from '@/server/orders/errors';
 import { requireTestDatabaseUrl } from '@/test/database-url';
 
@@ -57,12 +59,12 @@ function requestBody(
     items: Array<{ productId: string; quantity: number }>;
   }> = {},
 ) {
-  const fulfillment = overrides.fulfillment ?? 'pickup';
+  const fulfillment = overrides.fulfillment ?? 'delivery';
   return {
     customerName: overrides.customerName ?? 'María López',
     phone: overrides.phone ?? '+502 5555-5555',
     fulfillment,
-    paymentMethod: 'BANK_TRANSFER',
+    paymentMethod: 'BANK_TRANSFER' as const,
     requestedDate: overrides.requestedDate ?? '2026-08-31',
     ...(fulfillment === 'delivery'
       ? { deliveryLocation: overrides.deliveryLocation ?? 'Zona 10' }
@@ -130,6 +132,65 @@ describe('POST /api/orders', () => {
   afterAll(async () => {
     vi.useRealTimers();
     await pool.end();
+  });
+
+  it('rejects new pickup orders but preserves the original receipt on legacy replay', async () => {
+    await insertProduct();
+    const body = requestBody({ fulfillment: 'pickup' });
+    const declined = await postOrder(createHandler(), body);
+    expect(declined.status).toBe(400);
+    expect(await declined.json()).toMatchObject({
+      error: {
+        fieldErrors: { fulfillment: 'Solo se aceptan pedidos con entrega.' },
+      },
+    });
+    expect(await db.select().from(orders)).toHaveLength(0);
+
+    const original = await createOrder({
+      database: db,
+      now,
+      clock: () => now,
+      request: body,
+      idempotencyKey: '11111111-1111-4111-8111-111111111111',
+      idempotencySubject: createHmacSubject(
+        receiptTokenSecret,
+        'public-order-idempotency',
+        'public-storefront',
+      ),
+      requestId: 'legacy-pickup',
+      receiptTokenSecret,
+    });
+    const replay = await postOrder(createHandler(), body);
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toMatchObject({ order: original.order });
+    expect(await db.select().from(orders)).toHaveLength(1);
+  });
+
+  it('enforces the two-day minimum at Guatemala midnight and keeps valid replays', async () => {
+    await insertProduct();
+    const body = requestBody({ requestedDate: '2026-08-30' });
+    const before = createHandler({
+      now: () => new Date('2026-08-29T05:59:59Z'),
+    });
+    const after = createHandler({
+      now: () => new Date('2026-08-29T06:00:00Z'),
+    });
+    const saved = await postOrder(before, body);
+    expect(saved.status).toBe(201);
+    expect((await postOrder(after, body)).status).toBe(200);
+    const denied = await postOrder(after, body, {
+      key: '22222222-2222-4222-8222-222222222222',
+    });
+    expect(denied.status).toBe(400);
+    expect(await denied.json()).toMatchObject({
+      error: {
+        fieldErrors: {
+          requestedDate:
+            'Pide con al menos dos días de anticipación en Guatemala.',
+        },
+      },
+    });
+    expect(await db.select().from(orders)).toHaveLength(1);
   });
 
   it.each([

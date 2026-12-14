@@ -1,10 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createHash, randomUUID } from 'node:crypto';
+import { setDeliveryQuote } from '../support/delivery-quote-fixture';
 const productId = '00000000-0000-4000-8000-000000000001';
-async function order(
-  page: Page,
-  fulfillment: 'pickup' | 'delivery' = 'delivery',
-) {
+async function order(page: Page) {
   const identity = Number.parseInt(
     createHash('sha256').update(test.info().testId).digest('hex').slice(0, 6),
     16,
@@ -58,14 +56,8 @@ async function order(
   await page.goto('/cart/');
   await page.getByLabel('Nombre completo').fill('Ana López & José');
   await page.getByLabel('Teléfono').fill(String(50000000 + identity));
-  await page
-    .getByLabel(fulfillment === 'delivery' ? 'Envío' : 'Recogida', {
-      exact: true,
-    })
-    .check();
   await page.getByLabel('Transferencia bancaria', { exact: true }).check();
-  if (fulfillment === 'delivery')
-    await page.getByLabel('Ubicación o dirección').fill('Zona 10');
+  await page.getByLabel('Ubicación o dirección').fill('Zona 10');
   const date = page.getByLabel('Fecha solicitada');
   await date.fill((await date.getAttribute('min'))!);
   await page.getByLabel('Notas opcionales').fill('Café & té + 50%');
@@ -138,11 +130,13 @@ for (const viewport of [
     test('reopens the private link without a checkout cookie to accept and share its exact order', async ({
       page,
     }) => {
-      await order(page, 'pickup');
+      await order(page);
       const receiptToken = new URL(page.url()).pathname.split('/').at(-2)!;
       const publicId = (await page
         .locator('.order-confirmation__public-id')
         .textContent())!.trim();
+      await setDeliveryQuote(publicId, 0);
+      await page.reload();
       const storedCart = await page.evaluate(() =>
         localStorage.getItem('guteli-cart-v2'),
       );
