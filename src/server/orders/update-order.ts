@@ -6,7 +6,10 @@ export { revalidateAdminActorAfterOrderLock };
 import { requireAdmin } from '@/server/auth/authorize';
 import { assertRecentReauthentication } from '@/server/auth/reauth';
 import { db } from '@/server/db/client';
-import type { OrderStatus } from '@/domain/order-state';
+import {
+  allowedOrderTransitions,
+  type OrderStatus,
+} from '@/domain/order-state';
 import { requireTrustedMutationOrigin } from '@/server/security/origin';
 
 import {
@@ -49,24 +52,6 @@ export type UpdateOrderStatusInput = Readonly<{
   status: OrderStatus;
   expectedVersion: number;
 }>;
-
-const terminalStatuses = new Set<OrderStatus>(['COMPLETED', 'CANCELLED']);
-
-export function allowedOrderTransitions(
-  status: OrderStatus,
-  fulfillment: 'PICKUP' | 'DELIVERY',
-): readonly OrderStatus[] {
-  if (terminalStatuses.has(status)) return [];
-  if (status === 'RECEIVED') return ['CONFIRMED', 'CANCELLED'];
-  if (status === 'CONFIRMED') return ['PREPARING', 'CANCELLED'];
-  if (status === 'PREPARING') return ['READY', 'CANCELLED'];
-  if (status === 'READY') {
-    return fulfillment === 'PICKUP'
-      ? ['COMPLETED', 'CANCELLED']
-      : ['OUT_FOR_DELIVERY', 'CANCELLED'];
-  }
-  return ['COMPLETED', 'CANCELLED'];
-}
 
 export async function updateOrderStatus(
   input: UpdateOrderStatusInput,

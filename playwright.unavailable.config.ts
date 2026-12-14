@@ -14,8 +14,8 @@ const { uploadsRoot, uploadsStateFile } =
 
 export default defineConfig({
   testDir: './tests/handoff',
-  testMatch: 'unavailable.spec.ts',
-  fullyParallel: true,
+  testMatch: ['unavailable.spec.ts', 'unavailable-product.spec.ts'],
+  workers: 1,
   retries: process.env.CI ? 2 : 0,
   reporter: 'list',
   globalTeardown: './playwright.global-teardown.mjs',

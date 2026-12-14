@@ -2,54 +2,20 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-import { buildOwnerOrderMessage } from '@/server/notifications/build-owner-message';
 import { MetaWhatsAppProvider } from '@/server/notifications/meta-whatsapp-provider';
-import {
-  createNotificationProviderFromEnv,
-  OWNER_ORDER_TEMPLATE_CONTRACT_VERSION,
-} from '@/server/notifications/provider';
 
-const databaseEnv = {
-  NODE_ENV: 'test' as const,
-  DATABASE_URL: 'postgresql://guteli:guteli@127.0.0.1:55433/guteli_test',
+const settings = {
+  apiBaseUrl: 'https://graph.facebook.com',
+  apiVersion: 'v99.0',
+  phoneNumberId: '1234567890',
+  accessToken: 'synthetic-access-token-never-live',
+  ownerDestination: '50255550199',
+  templateName: 'guteli_owner_order_created_v1',
+  templateLanguage: 'es_GT',
+  templateBodyMaxCharacters: 65_536,
 };
 
-const readyEnv = {
-  ...databaseEnv,
-  COMMERCIAL_ORDERS_ENABLED: 'true',
-  WHATSAPP_NOTIFICATIONS_ENABLED: 'true',
-  WHATSAPP_ACCOUNT_READY: 'true',
-  WHATSAPP_OWNER_CONSENT_CONFIRMED: 'true',
-  WHATSAPP_TEMPLATE_CONTRACT_ACK: OWNER_ORDER_TEMPLATE_CONTRACT_VERSION,
-  WHATSAPP_API_BASE_URL: 'https://graph.facebook.com',
-  WHATSAPP_API_VERSION: 'v99.0',
-  WHATSAPP_PHONE_NUMBER_ID: '1234567890',
-  WHATSAPP_ACCESS_TOKEN: 'synthetic-access-token-never-live',
-  OWNER_WHATSAPP_DESTINATION: '50255550199',
-  WHATSAPP_APPROVED_TEMPLATE_NAME: 'guteli_owner_order_created_v1',
-  WHATSAPP_APPROVED_TEMPLATE_LANGUAGE: 'es_GT',
-  WHATSAPP_TEMPLATE_BODY_MAX_CHARACTERS: '65536',
-  WHATSAPP_APP_SECRET: 'synthetic-app-secret-never-live',
-  WHATSAPP_VERIFY_TOKEN: 'synthetic-verify-token-never-live',
-  PUBLIC_ADMIN_BASE_URL: 'https://admin.guteli.test',
-};
-
-const message = buildOwnerOrderMessage(
-  {
-    publicId: 'GTL-20260916-001',
-    customerName: 'Ana López',
-    phone: '+502 4111 2233',
-    fulfillment: 'DELIVERY',
-    deliveryLocation: 'Zona 10, edificio 1, apartamento 4',
-    requestedDate: '2026-09-20',
-    items: [{ productName: 'Pastel de chocolate', quantity: 2 }],
-    subtotalMinor: 24000,
-    shippingMinor: null,
-    totalMinor: null,
-    notes: 'Tocar el timbre',
-  },
-  { publicAdminBaseUrl: readyEnv.PUBLIC_ADMIN_BASE_URL },
-);
+const message = 'Pedido de prueba | Entrega por cotizar | Total pendiente';
 
 function response(body: string, status: number) {
   return new Response(body, {
@@ -64,69 +30,7 @@ function acceptedFetch(messageId = 'wamid.unexpected-send') {
     .mockResolvedValue(response(`{"messages":[{"id":"${messageId}"}]}`, 200));
 }
 
-describe('owner WhatsApp provider selection', () => {
-  it('defaults disabled and makes zero network calls', async () => {
-    const fetchImpl = vi.fn<typeof fetch>();
-    const provider = createNotificationProviderFromEnv(databaseEnv, {
-      fetchImpl,
-    });
-
-    await expect(provider.sendOwnerOrderCreated(message)).resolves.toEqual({
-      kind: 'disabled',
-      code: 'NOT_CONFIGURED',
-    });
-    expect(fetchImpl).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ['missing account acknowledgement', { WHATSAPP_ACCOUNT_READY: undefined }],
-    [
-      'missing recipient consent',
-      { WHATSAPP_OWNER_CONSENT_CONFIRMED: undefined },
-    ],
-    [
-      'wrong contract acknowledgement',
-      { WHATSAPP_TEMPLATE_CONTRACT_ACK: 'v0' },
-    ],
-    ['missing token', { WHATSAPP_ACCESS_TOKEN: undefined }],
-    ['invalid destination', { OWNER_WHATSAPP_DESTINATION: '+502 5555 0199' }],
-    ['unsafe API base', { WHATSAPP_API_BASE_URL: 'https://example.com' }],
-    [
-      'missing externally verified template character ceiling',
-      { WHATSAPP_TEMPLATE_BODY_MAX_CHARACTERS: undefined },
-    ],
-    [
-      'zero template character ceiling',
-      { WHATSAPP_TEMPLATE_BODY_MAX_CHARACTERS: '0' },
-    ],
-    [
-      'fractional template character ceiling',
-      { WHATSAPP_TEMPLATE_BODY_MAX_CHARACTERS: '1.5' },
-    ],
-    [
-      'template character ceiling above the configured maximum',
-      { WHATSAPP_TEMPLATE_BODY_MAX_CHARACTERS: '65537' },
-    ],
-    [
-      'unverified template character placeholder',
-      { WHATSAPP_TEMPLATE_BODY_MAX_CHARACTERS: 'EXTERNALLY_VERIFIED' },
-    ],
-  ])('stays disabled for %s', async (_label, overrides) => {
-    const fetchImpl = acceptedFetch();
-    const provider = createNotificationProviderFromEnv(
-      { ...readyEnv, ...overrides },
-      { fetchImpl },
-    );
-
-    await expect(provider.sendOwnerOrderCreated(message)).resolves.toEqual({
-      kind: 'disabled',
-      code: 'NOT_CONFIGURED',
-    });
-    expect(fetchImpl).not.toHaveBeenCalled();
-  });
-});
-
-describe('Meta owner WhatsApp adapter', () => {
+describe('Meta WhatsApp transport', () => {
   it.each([
     ['missing', undefined],
     ['zero', 0],
@@ -142,20 +46,13 @@ describe('Meta owner WhatsApp adapter', () => {
         );
       const provider = new MetaWhatsAppProvider(
         {
-          apiBaseUrl: readyEnv.WHATSAPP_API_BASE_URL,
-          apiVersion: readyEnv.WHATSAPP_API_VERSION,
-          phoneNumberId: readyEnv.WHATSAPP_PHONE_NUMBER_ID,
-          accessToken: readyEnv.WHATSAPP_ACCESS_TOKEN,
-          ownerDestination: readyEnv.OWNER_WHATSAPP_DESTINATION,
-          templateName: readyEnv.WHATSAPP_APPROVED_TEMPLATE_NAME,
-          templateLanguage: readyEnv.WHATSAPP_APPROVED_TEMPLATE_LANGUAGE,
-          publicAdminBaseUrl: readyEnv.PUBLIC_ADMIN_BASE_URL,
+          ...settings,
           templateBodyMaxCharacters: templateBodyMaxCharacters as never,
         },
         { fetchImpl },
       );
 
-      await expect(provider.sendOwnerOrderCreated(message)).resolves.toEqual({
+      await expect(provider.sendOrderSummary(message)).resolves.toEqual({
         kind: 'permanent_failure',
         code: 'PAYLOAD_UNREPRESENTABLE',
       });
@@ -169,11 +66,11 @@ describe('Meta owner WhatsApp adapter', () => {
       .mockResolvedValue(
         response('{"messages":[{"id":"wamid.synthetic-accepted"}]}', 200),
       );
-    const provider = createNotificationProviderFromEnv(readyEnv, {
+    const provider = new MetaWhatsAppProvider(settings, {
       fetchImpl,
     });
 
-    await expect(provider.sendOwnerOrderCreated(message)).resolves.toEqual({
+    await expect(provider.sendOrderSummary(message)).resolves.toEqual({
       kind: 'accepted',
       code: 'PROVIDER_ACCEPTED',
       providerMessageId: 'wamid.synthetic-accepted',
@@ -200,7 +97,7 @@ describe('Meta owner WhatsApp adapter', () => {
         components: [
           {
             type: 'body',
-            parameters: [{ type: 'text', text: message.bodyText }],
+            parameters: [{ type: 'text', text: message }],
           },
         ],
       },
@@ -213,15 +110,15 @@ describe('Meta owner WhatsApp adapter', () => {
       .mockResolvedValue(
         response('{"messages":[{"id":"wamid.exact-character-limit"}]}', 200),
       );
-    const provider = createNotificationProviderFromEnv(
+    const provider = new MetaWhatsAppProvider(
       {
-        ...readyEnv,
-        WHATSAPP_TEMPLATE_BODY_MAX_CHARACTERS: String(message.bodyText.length),
+        ...settings,
+        templateBodyMaxCharacters: message.length,
       },
       { fetchImpl },
     );
 
-    await expect(provider.sendOwnerOrderCreated(message)).resolves.toEqual({
+    await expect(provider.sendOrderSummary(message)).resolves.toEqual({
       kind: 'accepted',
       code: 'PROVIDER_ACCEPTED',
       providerMessageId: 'wamid.exact-character-limit',
@@ -235,42 +132,34 @@ describe('Meta owner WhatsApp adapter', () => {
 
   it('rejects a body above the configured character ceiling without truncating or calling HTTP', async () => {
     const fetchImpl = acceptedFetch();
-    const originalBody = message.bodyText;
-    const provider = createNotificationProviderFromEnv(
+    const provider = new MetaWhatsAppProvider(
       {
-        ...readyEnv,
-        WHATSAPP_TEMPLATE_BODY_MAX_CHARACTERS: String(
-          message.bodyText.length - 1,
-        ),
+        ...settings,
+        templateBodyMaxCharacters: message.length - 1,
       },
       { fetchImpl },
     );
 
-    await expect(provider.sendOwnerOrderCreated(message)).resolves.toEqual({
+    await expect(provider.sendOrderSummary(message)).resolves.toEqual({
       kind: 'permanent_failure',
       code: 'PAYLOAD_UNREPRESENTABLE',
     });
     expect(fetchImpl).not.toHaveBeenCalled();
-    expect(message.bodyText).toBe(originalBody);
   });
 
   it('rejects serialized JSON above 64 KiB with multibyte and escaped content before HTTP', async () => {
     const fetchImpl = acceptedFetch();
-    const originalBody = `${'😀"\\\n'.repeat(10_000)}\nAdministrar: ${message.adminOrderUrl}`;
-    expect(originalBody.length).toBeLessThanOrEqual(65_536);
-    const oversizedMessage = { ...message, bodyText: originalBody };
-    const provider = createNotificationProviderFromEnv(readyEnv, {
+    const oversizedMessage = '😀"\\'.repeat(12_000);
+    expect(oversizedMessage.length).toBeLessThanOrEqual(65_536);
+    const provider = new MetaWhatsAppProvider(settings, {
       fetchImpl,
     });
 
-    await expect(
-      provider.sendOwnerOrderCreated(oversizedMessage),
-    ).resolves.toEqual({
+    await expect(provider.sendOrderSummary(oversizedMessage)).resolves.toEqual({
       kind: 'permanent_failure',
       code: 'PAYLOAD_UNREPRESENTABLE',
     });
     expect(fetchImpl).not.toHaveBeenCalled();
-    expect(oversizedMessage.bodyText).toBe(originalBody);
   });
 
   it.each([
@@ -282,12 +171,12 @@ describe('Meta owner WhatsApp adapter', () => {
       .fn<typeof fetch>()
       .mockResolvedValue(response('{"secret":"50255550199"}', status));
     const logs: unknown[] = [];
-    const provider = createNotificationProviderFromEnv(readyEnv, {
+    const provider = new MetaWhatsAppProvider(settings, {
       fetchImpl,
       log: (entry) => logs.push(entry),
     });
 
-    await expect(provider.sendOwnerOrderCreated(message)).resolves.toEqual({
+    await expect(provider.sendOrderSummary(message)).resolves.toEqual({
       kind: 'retryable_failure',
       code,
     });
@@ -305,12 +194,12 @@ describe('Meta owner WhatsApp adapter', () => {
         ),
       );
     const logs: unknown[] = [];
-    const provider = createNotificationProviderFromEnv(readyEnv, {
+    const provider = new MetaWhatsAppProvider(settings, {
       fetchImpl,
       log: (entry) => logs.push(entry),
     });
 
-    await expect(provider.sendOwnerOrderCreated(message)).resolves.toEqual({
+    await expect(provider.sendOrderSummary(message)).resolves.toEqual({
       kind: 'permanent_failure',
       code: 'PROVIDER_REQUEST_REJECTED',
     });
@@ -335,11 +224,11 @@ describe('Meta owner WhatsApp adapter', () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockResolvedValue(response(body, 200));
-    const provider = createNotificationProviderFromEnv(readyEnv, {
+    const provider = new MetaWhatsAppProvider(settings, {
       fetchImpl,
     });
 
-    await expect(provider.sendOwnerOrderCreated(message)).resolves.toEqual({
+    await expect(provider.sendOrderSummary(message)).resolves.toEqual({
       kind: 'retryable_failure',
       code,
     });
@@ -349,12 +238,12 @@ describe('Meta owner WhatsApp adapter', () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockResolvedValue(response('x'.repeat(65), 200));
-    const provider = createNotificationProviderFromEnv(readyEnv, {
+    const provider = new MetaWhatsAppProvider(settings, {
       fetchImpl,
       maxResponseBytes: 64,
     });
 
-    await expect(provider.sendOwnerOrderCreated(message)).resolves.toEqual({
+    await expect(provider.sendOrderSummary(message)).resolves.toEqual({
       kind: 'retryable_failure',
       code: 'PROVIDER_INVALID_RESPONSE',
     });
@@ -364,37 +253,15 @@ describe('Meta owner WhatsApp adapter', () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockResolvedValue(response('', 302));
-    const provider = createNotificationProviderFromEnv(readyEnv, {
+    const provider = new MetaWhatsAppProvider(settings, {
       fetchImpl,
     });
 
-    await expect(provider.sendOwnerOrderCreated(message)).resolves.toEqual({
+    await expect(provider.sendOrderSummary(message)).resolves.toEqual({
       kind: 'permanent_failure',
       code: 'PROVIDER_REDIRECT_BLOCKED',
     });
     expect(fetchImpl.mock.calls[0][1]?.redirect).toBe('manual');
-  });
-
-  it('rejects a forged admin link before making a provider call', async () => {
-    const fetchImpl = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(
-        response('{"messages":[{"id":"wamid.must-not-send"}]}', 200),
-      );
-    const provider = createNotificationProviderFromEnv(readyEnv, {
-      fetchImpl,
-    });
-
-    await expect(
-      provider.sendOwnerOrderCreated({
-        ...message,
-        adminOrderUrl: 'https://attacker.example/steal',
-      }),
-    ).resolves.toEqual({
-      kind: 'permanent_failure',
-      code: 'PAYLOAD_UNREPRESENTABLE',
-    });
-    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('bounds a connection timeout and redacts the raw exception', async () => {
@@ -411,13 +278,13 @@ describe('Meta owner WhatsApp adapter', () => {
       });
     });
     const logs: unknown[] = [];
-    const provider = createNotificationProviderFromEnv(readyEnv, {
+    const provider = new MetaWhatsAppProvider(settings, {
       fetchImpl,
       connectTimeoutMs: 5,
       log: (entry) => logs.push(entry),
     });
 
-    await expect(provider.sendOwnerOrderCreated(message)).resolves.toEqual({
+    await expect(provider.sendOrderSummary(message)).resolves.toEqual({
       kind: 'retryable_failure',
       code: 'PROVIDER_TIMEOUT',
     });
@@ -427,13 +294,13 @@ describe('Meta owner WhatsApp adapter', () => {
 
   it('bounds a transport that ignores the abort signal', async () => {
     const fetchImpl = vi.fn<typeof fetch>(() => new Promise(() => undefined));
-    const provider = createNotificationProviderFromEnv(readyEnv, {
+    const provider = new MetaWhatsAppProvider(settings, {
       fetchImpl,
       connectTimeoutMs: 5,
     });
 
     const result = await Promise.race([
-      provider.sendOwnerOrderCreated(message),
+      provider.sendOrderSummary(message),
       new Promise<'hung'>((resolve) => setTimeout(() => resolve('hung'), 30)),
     ]);
     expect(result).toEqual({
@@ -451,12 +318,12 @@ describe('Meta owner WhatsApp adapter', () => {
         ),
       );
     const logs: unknown[] = [];
-    const provider = createNotificationProviderFromEnv(readyEnv, {
+    const provider = new MetaWhatsAppProvider(settings, {
       fetchImpl,
       log: (entry) => logs.push(entry),
     });
 
-    await expect(provider.sendOwnerOrderCreated(message)).resolves.toEqual({
+    await expect(provider.sendOrderSummary(message)).resolves.toEqual({
       kind: 'retryable_failure',
       code: 'PROVIDER_NETWORK_ERROR',
     });
@@ -479,12 +346,12 @@ describe('Meta owner WhatsApp adapter', () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockResolvedValue(new Response(stalledBody, { status: 200 }));
-    const provider = createNotificationProviderFromEnv(readyEnv, {
+    const provider = new MetaWhatsAppProvider(settings, {
       fetchImpl,
       responseTimeoutMs: 5,
     });
 
-    await expect(provider.sendOwnerOrderCreated(message)).resolves.toEqual({
+    await expect(provider.sendOrderSummary(message)).resolves.toEqual({
       kind: 'retryable_failure',
       code: 'PROVIDER_TIMEOUT',
     });

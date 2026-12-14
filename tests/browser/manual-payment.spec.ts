@@ -79,6 +79,7 @@ async function enrollOwner(page: Page) {
 test('owner verifies real funds after customer acceptance and records a completed refund after cancellation', async ({
   page,
   context,
+  browser,
 }) => {
   test.setTimeout(120_000);
   const customer = await context.newPage();
@@ -208,4 +209,78 @@ test('owner verifies real funds after customer acceptance and records a complete
       }),
   ).toBeVisible();
   await customer.close();
+
+  await test.step('registers pickup cash only at collection', async () => {
+    const pickupContext = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      const pickup = await pickupContext.newPage();
+      await pickup.addInitScript(() => {
+        localStorage.setItem(
+          'guteli-cart-v2',
+          JSON.stringify([
+            { productId: '00000000-0000-4000-8000-000000000001', quantity: 1 },
+          ]),
+        );
+      });
+      await pickup.goto('/cart/');
+      await pickup
+        .getByLabel('Nombre completo')
+        .fill('Cliente de recogida de prueba');
+      await pickup.getByLabel('Teléfono').fill('55552346');
+      await pickup.getByLabel('Recogida', { exact: true }).check();
+      await pickup.getByLabel('Efectivo al recoger', { exact: true }).check();
+      const pickupDate = pickup.getByLabel('Fecha solicitada');
+      await pickupDate.fill((await pickupDate.getAttribute('min'))!);
+      await pickup
+        .getByRole('button', { name: 'Enviar pedido', exact: true })
+        .click();
+      await expect(pickup).toHaveURL(/\/order\/confirmation\//);
+      const pickupId = (await pickup
+        .locator('.order-confirmation__public-id')
+        .textContent())!.trim();
+      await pickup
+        .getByRole('button', { name: /^Acepto el total de Q60/ })
+        .click();
+      await expect(
+        pickup.getByRole('status').filter({ hasText: 'Total aceptado: Q60' }),
+      ).toBeVisible();
+
+      await page.goto(`/admin/orders/${pickupId}`);
+      await expect(
+        page.getByRole('heading', { name: `Pedido ${pickupId}` }),
+      ).toBeVisible();
+      const cashForm = page.getByRole('region', {
+        name: 'Marcar pago como recibido',
+        exact: true,
+      });
+      for (const status of ['CONFIRMED', 'PREPARING', 'READY']) {
+        await expect(cashForm).toHaveCount(0);
+        const updated = page.waitForResponse(
+          (response) =>
+            response.url().endsWith('/status') &&
+            response.request().method() === 'PATCH',
+        );
+        await page.getByLabel('Nuevo estado').selectOption(status);
+        await page.getByRole('button', { name: 'Actualizar estado' }).click();
+        expect((await updated).status()).toBe(200);
+      }
+      await expect(cashForm).toBeVisible();
+      await cashForm.getByLabel('Importe recibido en Q').fill('60');
+      await cashForm
+        .getByLabel('Confirmo que ya cobré y conté el efectivo.')
+        .check();
+      await cashForm
+        .getByRole('button', { name: 'Marcar pago como recibido', exact: true })
+        .click();
+      await expect(
+        page.getByText('Pago: Pago recibido y verificado por el dueño', {
+          exact: true,
+        }),
+      ).toBeVisible();
+    } finally {
+      await pickupContext.close();
+    }
+  });
 });

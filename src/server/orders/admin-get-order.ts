@@ -14,7 +14,7 @@ import {
 import type { OrderStatus } from '@/domain/order-state';
 
 import { reviewOrderPricing } from './review-pricing';
-import { allowedOrderTransitions } from './update-order';
+import { allowedOrderTransitions } from '@/domain/order-state';
 
 type SafeStatusHistory = Readonly<{
   action: 'ORDER_STATUS_CHANGED';

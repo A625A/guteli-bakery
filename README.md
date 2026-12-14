@@ -179,7 +179,7 @@ See the repository scripts and `.env.example` for the local test/runtime configu
 
 This is a portfolio/demo implementation for a real bakery workflow. It intentionally does **not** claim public payment processing or a fully automated checkout. Orders are request-based and remain subject to human confirmation.
 
-A public deployment is not currently provided from this repository.
+The [public storefront](https://guteli.netlify.app) runs on Netlify with Neon and stays in demo mode until the owner authorizes sales.
 
 ## Evidence & Documentation
 
@@ -189,10 +189,8 @@ A public deployment is not currently provided from this repository.
 
 The screenshots in this README come from the running application, not design mockups.
 
-## Preparación local para Netlify y Neon
+## Despliegue
 
-La preparación alternativa para **Netlify Free + Neon**, con almacenamiento de fotografías en Blobs, variables requeridas, migración manual y provisión segura del propietario, está en [la guía de Netlify y Neon](docs/operations/netlify-neon.md). Está validada localmente; publicación, migración de Neon y acceso real de administración siguen pendientes de autorización y verificación externa.
+Usar el [procedimiento de publicación por SHA](docs/operations/seguridad-produccion.md#aprobar-y-publicar-solo-el-sha-sucesor) y la [guía de variables y almacenamiento](docs/operations/netlify-neon.md). La recuperación de aplicación usa un [deploy compatible con el journal 0019](docs/operations/recuperacion-release-0019.md).
 
-## Preparación local para Oracle
-
-La configuración independiente de demostración, guía de instalación manual y límites de validación están en [Oracle Always Free](docs/operations/oracle/README.md). No se ha desplegado esta preparación. El servidor mantiene pedidos públicos desactivados salvo `COMMERCIAL_ORDERS_ENABLED=true` explícito; el Compose de Oracle lo fuerza a `false`. Pagos y WhatsApp automático permanecen bloqueados.
+La [preparación histórica de Oracle](docs/operations/oracle/README.md) conserva la referencia al código y la evidencia de aquella alternativa.
