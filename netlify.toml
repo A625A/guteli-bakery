@@ -4,9 +4,9 @@
 
 [build.environment]
   NODE_VERSION = "24"
-  NEXT_PUBLIC_DEMO_MODE = "true"
   DEPLOYMENT_PLATFORM = "netlify"
 
+# Set NEXT_PUBLIC_DEMO_MODE in the site environment for each build context.
 # Secrets and runtime flags must also be set in the Netlify UI (Functions scope).
 # netlify.toml build variables are not runtime environment variables.
 # Never run migrations, provisioning or development seeds in a build hook.
