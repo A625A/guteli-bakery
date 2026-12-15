@@ -31,6 +31,31 @@ it('accepts pooled TLS Neon and durable storage without a local directory or XFF
     uploadsRoot: null,
   });
 });
+it('accepts explicit production orders with manual delivery pricing', () => {
+  expect(
+    validateProductionRuntime({
+      ...environment(),
+      CONTEXT: 'production',
+      NEXT_PUBLIC_DEMO_MODE: 'false',
+      COMMERCIAL_ORDERS_ENABLED: 'true',
+    }),
+  ).toMatchObject({ paymentsEnabled: false, notificationsEnabled: false });
+});
+
+it.each(['deploy-preview', 'branch-deploy', undefined])(
+  'rejects manual commercial mode in the %s context',
+  (context) => {
+    expect(() =>
+      validateProductionRuntime({
+        ...environment(),
+        CONTEXT: context,
+        NEXT_PUBLIC_DEMO_MODE: 'false',
+        COMMERCIAL_ORDERS_ENABLED: 'true',
+      }),
+    ).toThrow('Invalid production runtime configuration');
+  },
+);
+
 it('rejects unsafe Netlify configuration without exposing credentials', () => {
   for (const patch of [
     { STORAGE_PROVIDER: 'local' },
@@ -48,7 +73,11 @@ it('rejects unsafe Netlify configuration without exposing credentials', () => {
     { DELIVERY_COVERAGE_ENABLED: 'true' },
   ])
     expect(() =>
-      validateProductionRuntime({ ...environment(), ...patch }),
+      validateProductionRuntime({
+        ...environment(),
+        CONTEXT: 'production',
+        ...patch,
+      }),
     ).toThrow('Invalid production runtime configuration');
 });
 it('uses only the Netlify ingress address, ignoring spoofed XFF', () => {

@@ -68,6 +68,13 @@ export function validateProductionRuntime(input: NodeJS.ProcessEnv) {
     )
       throw new Error();
     if (netlify) {
+      const demoMode =
+        input.NEXT_PUBLIC_DEMO_MODE === 'true' &&
+        input.COMMERCIAL_ORDERS_ENABLED === 'false';
+      const manualOrdersMode =
+        input.CONTEXT === 'production' &&
+        input.NEXT_PUBLIC_DEMO_MODE === 'false' &&
+        input.COMMERCIAL_ORDERS_ENABLED === 'true';
       if (
         input.STORAGE_PROVIDER !== 'netlify-blobs' ||
         !/^ep-[a-z0-9-]+-pooler\.[a-z0-9.-]+\.neon\.tech$/.test(
@@ -77,8 +84,7 @@ export function validateProductionRuntime(input: NodeJS.ProcessEnv) {
           database.searchParams.get('sslmode') ?? '',
         ) ||
         database.searchParams.get('uselibpqcompat') === 'true' ||
-        input.COMMERCIAL_ORDERS_ENABLED !== 'false' ||
-        input.NEXT_PUBLIC_DEMO_MODE !== 'true' ||
+        !(demoMode || manualOrdersMode) ||
         [
           'DELIVERY_MAPS_ENABLED',
           'DELIVERY_PROVIDER_APPROVED',
