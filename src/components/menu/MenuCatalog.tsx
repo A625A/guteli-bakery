@@ -22,6 +22,8 @@ export function MenuCatalog({
   const products =
     liveProducts ?? categories.flatMap((category) => category.products);
   const visibleProducts = filterMenuProducts(products, activeFilter);
+  const eagerProductCount =
+    visibleProducts.length <= 10 ? visibleProducts.length : 4;
   const activeFilterLabel =
     menuFilters.find((filter) => filter.id === activeFilter)?.label ?? 'Todos';
 
@@ -57,7 +59,7 @@ export function MenuCatalog({
           {visibleProducts.map((product, productIndex) => (
             <ProductCard
               product={product}
-              eager={productIndex < 4}
+              eager={productIndex < eagerProductCount}
               key={product.id}
             />
           ))}

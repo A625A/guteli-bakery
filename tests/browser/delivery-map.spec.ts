@@ -14,7 +14,6 @@ async function open(page: Page) {
     productId,
   );
   await page.goto('/cart/');
-  await page.getByLabel('Envío', { exact: true }).check();
   await page
     .getByRole('radio', { name: 'Transferencia bancaria', exact: true })
     .check();

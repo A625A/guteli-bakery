@@ -14,6 +14,9 @@ async function prepareOrder(page: Page) {
   await page.getByLabel('Nombre completo').fill('Ana López');
   await page.getByLabel('Teléfono').fill('5555 5555');
   await page
+    .getByLabel('Ubicación o dirección')
+    .fill('Zona 10, dirección de prueba');
+  await page
     .getByRole('radio', { name: 'Transferencia bancaria', exact: true })
     .check();
   const date = page.getByLabel('Fecha solicitada');

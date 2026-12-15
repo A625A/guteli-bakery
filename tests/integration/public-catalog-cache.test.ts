@@ -305,7 +305,8 @@ describe('public cached catalog mutation boundaries', () => {
           body: JSON.stringify({
             customerName: 'Cliente sintético',
             phone: '+502 5555-5555',
-            fulfillment: 'pickup',
+            fulfillment: 'delivery',
+            deliveryLocation: 'Zona 10, dirección de pruebas',
             paymentMethod: 'BANK_TRANSFER',
             requestedDate: addCalendarDays(getMinimumOrderDate(clock), 1),
             items: [{ productId: item.id, quantity: 1 }],

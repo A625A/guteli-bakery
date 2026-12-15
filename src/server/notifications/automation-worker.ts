@@ -197,7 +197,6 @@ export async function processNextWhatsAppEvent({
       templateName: prepared.template,
       templateLanguage: settings.WHATSAPP_APPROVED_TEMPLATE_LANGUAGE,
       templateBodyMaxCharacters: settings.WHATSAPP_TEMPLATE_BODY_MAX_CHARACTERS,
-      publicAdminBaseUrl: 'https://unused.invalid',
     },
     { fetchImpl },
   );

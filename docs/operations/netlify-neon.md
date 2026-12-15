@@ -1,6 +1,6 @@
 # Güteli en Netlify Free y Neon
 
-Preparación del 08/11/2026, America/Guatemala. Esta guía no autoriza publicación, migración de la base activa, creación de cuentas reales ni activación comercial.
+La publicación vigente se rige por el [procedimiento de publicación por SHA](seguridad-produccion.md#aprobar-y-publicar-solo-el-sha-sucesor) con Node 24. Las observaciones de preparación que siguen corresponden al 08/11/2026, America/Guatemala. Esta guía no autoriza publicación, migración de la base activa, creación de cuentas reales ni activación comercial.
 
 ## Estado y arquitectura
 

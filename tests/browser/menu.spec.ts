@@ -272,15 +272,26 @@ test('uses a four-card product row on wide screens', async ({ page }) => {
 test('uses the supplied product photographs in the menu and cart', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/menu/');
 
   const productPhotos = page.locator('.product-card__photo');
   await expect(productPhotos).toHaveCount(9);
-  await expect(productPhotos.nth(0)).toHaveAttribute('loading', 'eager');
-  await expect(productPhotos.nth(1)).toHaveAttribute('loading', 'eager');
-  await expect(productPhotos.nth(2)).toHaveAttribute('loading', 'eager');
-  await expect(productPhotos.nth(3)).toHaveAttribute('loading', 'eager');
-  await expect(productPhotos.nth(4)).toHaveAttribute('loading', 'lazy');
+  await expect(
+    page.locator('.product-card__photo[loading="eager"]'),
+  ).toHaveCount(9);
+  await expect
+    .poll(() =>
+      productPhotos.evaluateAll((images) =>
+        images.every(
+          (image) =>
+            image instanceof HTMLImageElement &&
+            image.complete &&
+            image.naturalWidth > 0,
+        ),
+      ),
+    )
+    .toBe(true);
   await expect(
     page.getByRole('img', { name: 'Originales de Pretzels' }),
   ).toBeVisible();
@@ -293,6 +304,7 @@ test('uses the supplied product photographs in the menu and cart', async ({
     }),
   ).toBeVisible();
 
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page
     .getByRole('button', { name: 'Agregar Originales de Pretzels' })
     .click();

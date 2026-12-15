@@ -95,7 +95,8 @@ describe('customer checkout recovery', () => {
         body: JSON.stringify({
           customerName: 'Ana private',
           phone: '55551234',
-          fulfillment: 'pickup',
+          fulfillment: 'delivery',
+          deliveryLocation: 'Zona 10, dirección de pruebas',
           paymentMethod: 'BANK_TRANSFER' as const,
           requestedDate: '2026-10-12',
           notes: 'Private note',
@@ -113,7 +114,7 @@ describe('customer checkout recovery', () => {
     expect(body.order).toMatchObject({
       paymentStatus: 'UNPAID',
       subtotalMinor: 12000,
-      totalMinor: 12000,
+      totalMinor: null,
     });
     expect(JSON.stringify(body)).not.toMatch(
       /Ana private|55551234|Private note/,
@@ -134,6 +135,10 @@ describe('customer checkout recovery', () => {
       secureCookies: true,
     });
     expect((await reviewHandlers.GET(request('GET'))).status).toBe(404);
+    await pool.query(
+      "UPDATE orders SET shipping_minor = 0, total_minor = subtotal_minor, delivery_pricing_source = 'MANUAL' WHERE public_id = $1",
+      [savedBody.order.publicId],
+    );
     const review = (
       await (await reviewHandlers.GET(request('GET', cookie))).json()
     ).review;

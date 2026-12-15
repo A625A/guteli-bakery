@@ -121,7 +121,7 @@ export default function HomePage() {
               <OrderingStepIcon name="calendar" />
               <div>
                 <h3>Completa los datos</h3>
-                <p>Indica fecha y si deseas recogida o envío.</p>
+                <p>Indica la fecha y la dirección de entrega.</p>
               </div>
             </li>
             <li>

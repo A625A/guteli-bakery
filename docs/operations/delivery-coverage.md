@@ -4,6 +4,12 @@ Estado: implementación local desactivada. No es un lanzamiento ni una validaci�
 geográfica real. Rama `main-delivery-coverage-20261025`, creada desde
 `origin/main` `8a8bfa011377d9ee20132dc292fd52f69e78cfff`. Sin push ni merge.
 
+## Decisión comercial para FINAL PHASE 05
+
+Los pedidos nuevos son solo con entrega. La referencia de trabajo conserva CAES Q10 y Capital Q35. Los [sectores de revisión v5](delivery-geographic-matrix.md#divisiones-visuales-revisión-v5) tienen propuestas de reparto Q10/Q35. Para habilitar cobro automático, Güteli debe aprobar los límites y la tarifa de cada sector, incluidos el corredor y corte de km35, Sausalito y Pavón y las zonas de Capital que realmente se atenderán. El catálogo de zonas automáticas sigue vacío. La operación inicial puede recibir direcciones escritas y cotizar por pedido en el panel con aprobación del cliente por WhatsApp. Peter comparte personalmente las instrucciones de transferencia por ese canal. El pedido requiere al menos dos días calendario de anticipación en Guatemala.
+
+La activación de búsqueda y mapas requiere que Güteli decida si usará Geoapify y apruebe el uso de datos de dirección con ese proveedor. Esa decisión puede quedar para después del lanzamiento con cotización manual.
+
 ## Recuperación y matriz inicial
 
 Se revisaron las especificaciones [de cobertura](../superpowers/specs/2026-09-16-delivery-coverage-design.md)

@@ -116,12 +116,12 @@ async function buildTwoItemCart(page: Page, mobile: boolean) {
   ).toBeVisible();
 }
 
-async function fillPickupRequest(page: Page, includeName = true) {
+async function fillDeliveryRequest(page: Page, includeName = true) {
   if (includeName) {
     await page.getByLabel('Nombre completo').fill('Ana López');
   }
   await page.getByLabel('Teléfono').fill('5555 5555');
-  await page.getByLabel('Recogida').check();
+  await page.getByLabel('Ubicación o dirección').fill('Zona 10, Guatemala');
   await page
     .getByRole('radio', { name: 'Transferencia bancaria', exact: true })
     .check();
@@ -154,7 +154,7 @@ test.describe.serial('Milestone 3 evidence capture', () => {
     await buildTwoItemCart(page, false);
     await capture(page, screenshots.desktop.cart);
 
-    await fillPickupRequest(page, false);
+    await fillDeliveryRequest(page, false);
     await page.getByRole('button', { name: 'Enviar pedido' }).click();
 
     const errorSummary = page.getByRole('main').getByRole('alert');
@@ -202,7 +202,7 @@ test.describe.serial('Milestone 3 evidence capture', () => {
     await buildTwoItemCart(page, true);
     await capture(page, screenshots.mobile.cart);
 
-    await fillPickupRequest(page);
+    await fillDeliveryRequest(page);
     await page.getByRole('button', { name: 'Enviar pedido' }).click();
     await expect(
       page.getByRole('heading', {

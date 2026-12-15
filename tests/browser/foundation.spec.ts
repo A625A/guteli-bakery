@@ -325,7 +325,7 @@ test('contact exposes factual guidance without an active demo destination', asyn
     }),
   ).toBeVisible();
   await expect(
-    main.getByText('Solicita información de recogida por WhatsApp', {
+    main.getByText('Solo entregas.', {
       exact: true,
     }),
   ).toBeVisible();

@@ -1,10 +1,6 @@
 import 'server-only';
 
-import type {
-  NotificationProvider,
-  NotificationResult,
-  OwnerOrderMessage,
-} from './types';
+import type { NotificationResult } from './types';
 
 const DEFAULT_CONNECT_TIMEOUT_MS = 5_000;
 const DEFAULT_RESPONSE_TIMEOUT_MS = 5_000;
@@ -20,7 +16,6 @@ export type MetaWhatsAppSettings = Readonly<{
   templateName: string;
   templateLanguage: string;
   templateBodyMaxCharacters: number;
-  publicAdminBaseUrl: string;
 }>;
 
 export type NotificationLogEntry = Readonly<{
@@ -41,44 +36,12 @@ class ResponseBodyTimeoutError extends Error {}
 class ResponseBodyTooLargeError extends Error {}
 class ConnectTimeoutError extends Error {}
 
-function expectedAdminOrderUrl(baseValue: string, publicOrderId: string) {
-  const base = new URL(baseValue);
-  if (!base.pathname.endsWith('/')) base.pathname += '/';
-  return new URL(`admin/orders/${encodeURIComponent(publicOrderId)}`, base)
-    .href;
-}
-
-function isRepresentableMessage(
-  message: OwnerOrderMessage,
-  settings: MetaWhatsAppSettings,
-) {
-  if (
-    !Number.isSafeInteger(settings.templateBodyMaxCharacters) ||
-    settings.templateBodyMaxCharacters <= 0 ||
-    settings.templateBodyMaxCharacters > 65_536 ||
-    message.bodyText.length > settings.templateBodyMaxCharacters
-  ) {
-    return false;
-  }
-
-  const expectedAdminUrl = expectedAdminOrderUrl(
-    settings.publicAdminBaseUrl,
-    message.publicOrderId,
-  );
-  return (
-    message.templateContractVersion === 'guteli-owner-order-created-v1' &&
-    message.publicOrderId.trim().length > 0 &&
-    message.adminOrderUrl === expectedAdminUrl &&
-    message.bodyText.endsWith(`Administrar: ${expectedAdminUrl}`)
-  );
-}
-
 function failure(
   result: NotificationResult,
   log: MetaWhatsAppProviderOptions['log'],
   status?: number,
 ) {
-  if (result.kind !== 'accepted' && result.kind !== 'disabled') {
+  if (result.kind !== 'accepted') {
     log?.({
       event: 'owner_whatsapp_send_failed',
       code: result.code,
@@ -145,7 +108,7 @@ function acceptedMessageId(body: string) {
     : null;
 }
 
-export class MetaWhatsAppProvider implements NotificationProvider {
+export class MetaWhatsAppProvider {
   readonly #settings: MetaWhatsAppSettings;
   readonly #options: Required<
     Pick<
@@ -173,22 +136,12 @@ export class MetaWhatsAppProvider implements NotificationProvider {
     };
   }
 
-  async sendOwnerOrderCreated(
-    message: OwnerOrderMessage,
-  ): Promise<NotificationResult> {
-    if (!isRepresentableMessage(message, this.#settings)) {
-      return failure(
-        { kind: 'permanent_failure', code: 'PAYLOAD_UNREPRESENTABLE' },
-        this.#options.log,
-      );
-    }
-
-    return this.#sendTemplate(message.bodyText);
-  }
-
   /** Automation uses a separately approved body-only template with one text parameter. */
   async sendOrderSummary(bodyText: string): Promise<NotificationResult> {
     if (
+      !Number.isSafeInteger(this.#settings.templateBodyMaxCharacters) ||
+      this.#settings.templateBodyMaxCharacters <= 0 ||
+      this.#settings.templateBodyMaxCharacters > 65_536 ||
       !bodyText.trim() ||
       /[\r\n\t]/.test(bodyText) ||
       bodyText.length > this.#settings.templateBodyMaxCharacters

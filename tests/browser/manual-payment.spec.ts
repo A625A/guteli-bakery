@@ -3,7 +3,7 @@ import { createOTP } from '@better-auth/utils/otp';
 import { expect, test, type Page } from '@playwright/test';
 import { manualPaymentAuthFixture as owner } from '../support/admin-auth-fixture';
 
-test('checkout offers compatible payment methods and requires a new cash choice after fulfillment changes', async ({
+test('checkout offers cash on delivery and transfer with a required selection', async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -15,34 +15,31 @@ test('checkout offers compatible payment methods and requires a new cash choice 
     );
   });
   await page.goto('/cart/');
-  const pickupCash = page.getByLabel('Efectivo al recoger', { exact: true });
   const deliveryCash = page.getByLabel('Efectivo contra entrega', {
     exact: true,
   });
   const transfer = page.getByLabel('Transferencia bancaria', { exact: true });
-  await expect(pickupCash).toBeVisible();
-  await expect(deliveryCash).toHaveCount(0);
-  await pickupCash.check();
-  await page.getByLabel('Envío', { exact: true }).check();
-  await expect(pickupCash).toHaveCount(0);
   await expect(deliveryCash).toBeVisible();
-  await expect(deliveryCash).not.toBeChecked();
+  await expect(
+    page.getByLabel('Efectivo al recoger', { exact: true }),
+  ).toHaveCount(0);
   await expect(transfer).not.toBeChecked();
   await page
     .getByRole('button', { name: 'Enviar pedido', exact: true })
     .click();
   await expect(page.locator('#payment-method-error')).toBeVisible();
   await deliveryCash.check();
-  await page.getByLabel('Recogida', { exact: true }).check();
-  await expect(deliveryCash).toHaveCount(0);
-  await expect(pickupCash).not.toBeChecked();
+  await expect(transfer).not.toBeChecked();
   await transfer.check();
-  await page.getByLabel('Envío', { exact: true }).check();
-  await expect(transfer).toBeChecked();
-  await page.getByLabel('Recogida', { exact: true }).check();
-  await expect(transfer).toBeChecked();
+  await expect(deliveryCash).not.toBeChecked();
 });
 
+async function quoteDelivery(page: Page, publicId: string) {
+  await page.goto(`/admin/orders/${publicId}`);
+  await page.getByLabel('Envío en quetzales (Q)').fill('10');
+  await page.getByRole('button', { name: 'Guardar cotización' }).click();
+  await expect(page.getByRole('status')).toContainText('Cotización guardada.');
+}
 async function enrollOwner(page: Page) {
   await page.goto('/admin/login');
   await page.getByLabel('Correo electrónico').fill(owner.email);
@@ -79,6 +76,7 @@ async function enrollOwner(page: Page) {
 test('owner verifies real funds after customer acceptance and records a completed refund after cancellation', async ({
   page,
   context,
+  browser,
 }) => {
   test.setTimeout(120_000);
   const customer = await context.newPage();
@@ -96,6 +94,9 @@ test('owner verifies real funds after customer acceptance and records a complete
     .getByLabel('Nombre completo')
     .fill('Cliente de prueba de cobro');
   await customer.getByLabel('Teléfono').fill('55552345');
+  await customer
+    .getByLabel('Ubicación o dirección')
+    .fill('Zona 10, dirección de prueba');
   await customer.getByLabel('Transferencia bancaria', { exact: true }).check();
   const date = customer.getByLabel('Fecha solicitada');
   await date.fill((await date.getAttribute('min'))!);
@@ -106,17 +107,19 @@ test('owner verifies real funds after customer acceptance and records a complete
   const publicId = (await customer
     .locator('.order-confirmation__public-id')
     .textContent())!.trim();
+  await enrollOwner(page);
+  await quoteDelivery(page, publicId);
+  await customer.reload();
   const accept = customer.getByRole('button', {
-    name: /^Acepto el total de Q120/,
+    name: /^Acepto el total de Q130/,
   });
   await expect(accept).toBeEnabled();
   await accept.click();
   await expect(
-    customer.getByRole('status').filter({ hasText: 'Total aceptado: Q120' }),
+    customer.getByRole('status').filter({ hasText: 'Total aceptado: Q130' }),
   ).toBeVisible();
 
-  await enrollOwner(page);
-  await page.goto(`/admin/orders/${publicId}`);
+  await page.reload();
   await expect(
     page.getByRole('heading', { name: `Pedido ${publicId}` }),
   ).toBeVisible();
@@ -138,7 +141,7 @@ test('owner verifies real funds after customer acceptance and records a complete
     exact: true,
   });
   await expect(record).toBeDisabled();
-  await verification.getByLabel('Importe recibido en Q').fill('119.99');
+  await verification.getByLabel('Importe recibido en Q').fill('129.99');
   await verification
     .getByLabel('Confirmo que verifiqué los fondos recibidos en el banco.')
     .check();
@@ -146,7 +149,7 @@ test('owner verifies real funds after customer acceptance and records a complete
   await expect(verification.getByRole('status')).toHaveText(
     'El importe debe coincidir exactamente con el total aceptado.',
   );
-  await verification.getByLabel('Importe recibido en Q').fill('120');
+  await verification.getByLabel('Importe recibido en Q').fill('130');
   const verified = page.waitForResponse(
     (response) =>
       response.url().includes('/payment-verification') &&
@@ -173,7 +176,7 @@ test('owner verifies real funds after customer acceptance and records a complete
     name: 'Registrar devolución realizada',
     exact: true,
   });
-  await refund.getByLabel('Importe devuelto en Q').fill('120');
+  await refund.getByLabel('Importe devuelto en Q').fill('130');
   await refund
     .getByLabel('Confirmo que devolví el importe completo al cliente.')
     .check();
@@ -208,4 +211,89 @@ test('owner verifies real funds after customer acceptance and records a complete
       }),
   ).toBeVisible();
   await customer.close();
+
+  await test.step('registers cash only once the order is out for delivery', async () => {
+    const deliveryContext = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      const delivery = await deliveryContext.newPage();
+      await delivery.addInitScript(() => {
+        localStorage.setItem(
+          'guteli-cart-v2',
+          JSON.stringify([
+            { productId: '00000000-0000-4000-8000-000000000001', quantity: 1 },
+          ]),
+        );
+      });
+      await delivery.goto('/cart/');
+      await delivery
+        .getByLabel('Nombre completo')
+        .fill('Cliente de entrega de prueba');
+      await delivery.getByLabel('Teléfono').fill('55552346');
+      await delivery
+        .getByLabel('Ubicación o dirección')
+        .fill('Zona 10, dirección de prueba');
+      await delivery
+        .getByLabel('Efectivo contra entrega', { exact: true })
+        .check();
+      const deliveryDate = delivery.getByLabel('Fecha solicitada');
+      await deliveryDate.fill((await deliveryDate.getAttribute('min'))!);
+      await delivery
+        .getByRole('button', { name: 'Enviar pedido', exact: true })
+        .click();
+      await expect(delivery).toHaveURL(/\/order\/confirmation\//);
+      const deliveryId = (await delivery
+        .locator('.order-confirmation__public-id')
+        .textContent())!.trim();
+      await quoteDelivery(page, deliveryId);
+      await delivery.reload();
+      await delivery
+        .getByRole('button', { name: /^Acepto el total de Q70/ })
+        .click();
+      await expect(
+        delivery.getByRole('status').filter({ hasText: 'Total aceptado: Q70' }),
+      ).toBeVisible();
+
+      await page.goto(`/admin/orders/${deliveryId}`);
+      await expect(
+        page.getByRole('heading', { name: `Pedido ${deliveryId}` }),
+      ).toBeVisible();
+      const cashForm = page.getByRole('region', {
+        name: 'Marcar pago como recibido',
+        exact: true,
+      });
+      for (const status of [
+        'CONFIRMED',
+        'PREPARING',
+        'READY',
+        'OUT_FOR_DELIVERY',
+      ]) {
+        await expect(cashForm).toHaveCount(0);
+        const updated = page.waitForResponse(
+          (response) =>
+            response.url().endsWith('/status') &&
+            response.request().method() === 'PATCH',
+        );
+        await page.getByLabel('Nuevo estado').selectOption(status);
+        await page.getByRole('button', { name: 'Actualizar estado' }).click();
+        expect((await updated).status()).toBe(200);
+      }
+      await expect(cashForm).toBeVisible();
+      await cashForm.getByLabel('Importe recibido en Q').fill('70');
+      await cashForm
+        .getByLabel('Confirmo que ya cobré y conté el efectivo.')
+        .check();
+      await cashForm
+        .getByRole('button', { name: 'Marcar pago como recibido', exact: true })
+        .click();
+      await expect(
+        page.getByText('Pago: Pago recibido y verificado por el dueño', {
+          exact: true,
+        }),
+      ).toBeVisible();
+    } finally {
+      await deliveryContext.close();
+    }
+  });
 });

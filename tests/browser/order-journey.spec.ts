@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { setDeliveryQuote } from '../support/delivery-quote-fixture';
 
 const pretzelOriginalId = '00000000-0000-4000-8000-000000000001';
 const savedOriginalPretzels = `[{"productId":"${pretzelOriginalId}","quantity":2}]`;
@@ -10,20 +11,14 @@ async function openOrderWithSavedCart(page: Page) {
   await page.goto('/cart/');
 }
 
-async function completeRequiredOrderFields(
-  page: Page,
-  fulfillment: 'Recogida' | 'Envío',
-) {
+async function completeRequiredOrderFields(page: Page) {
   await page.getByLabel('Nombre completo').fill('Ana López');
   await page.getByLabel('Teléfono').fill('5555 5555');
-  await page.getByLabel(fulfillment, { exact: true }).check();
   await page
     .getByRole('radio', { name: 'Transferencia bancaria', exact: true })
     .check();
 
-  if (fulfillment === 'Envío') {
-    await page.getByLabel('Ubicación o dirección').fill('Zona 10, Guatemala');
-  }
+  await page.getByLabel('Ubicación o dirección').fill('Zona 10, Guatemala');
 
   const date = page.getByLabel('Fecha solicitada');
   await date.fill((await date.getAttribute('min')) ?? '');
@@ -51,7 +46,7 @@ test('creates a durable delivery order and renders only its public receipt', asy
   await expect(errorSummary).toContainText('Revisa los campos');
   await expect(errorSummary).toBeFocused();
 
-  await completeRequiredOrderFields(page, 'Envío');
+  await completeRequiredOrderFields(page);
   await page.getByLabel('Teléfono').fill('+502 4300-1101');
   await page.getByLabel('Notas opcionales').fill('Tocar el timbre');
   await page.getByRole('button', { name: 'Enviar pedido' }).click();
@@ -229,7 +224,7 @@ test('retains an unavailable selection until the customer explicitly removes it'
   await expect(page.getByText('Resumen de la solicitud')).toHaveCount(0);
 });
 
-test('shows pickup guidance and omits a delivery location from the API payload', async ({
+test('shows delivery-only guidance and sends the address in the API payload', async ({
   page,
 }) => {
   let submittedBody: Record<string, unknown> | undefined;
@@ -249,30 +244,29 @@ test('shows pickup guidance and omits a delivery location from the API payload',
   });
   await openOrderWithSavedCart(page);
 
-  await expect(
-    page.getByText('Solicita información de recogida por WhatsApp', {
-      exact: true,
-    }),
-  ).toBeVisible();
-  await completeRequiredOrderFields(page, 'Recogida');
+  await expect(page.getByText(/Solo entregas/)).toBeVisible();
+  await completeRequiredOrderFields(page);
   await page.getByRole('button', { name: 'Enviar pedido' }).click();
 
   await expect(page.locator('.order-submit-error')).toContainText(
     'No pudimos enviar tu pedido.',
   );
   expect(submittedBody).toMatchObject({
-    fulfillment: 'pickup',
+    fulfillment: 'delivery',
+    deliveryLocation: 'Zona 10, Guatemala',
     paymentMethod: 'BANK_TRANSFER',
   });
-  expect(submittedBody).not.toHaveProperty('deliveryLocation');
 });
 
-test('selected fulfillment exposes clear state', async ({ page }) => {
+test('does not offer pickup or cash on pickup to customers', async ({
+  page,
+}) => {
   await openOrderWithSavedCart(page);
-
-  const pickup = page.getByLabel('Recogida');
-  await expect(pickup).toBeChecked();
-  await expect(pickup.locator('..')).toHaveAttribute('data-selected', 'true');
+  await expect(page.getByRole('radio', { name: 'Recogida' })).toHaveCount(0);
+  await expect(
+    page.getByLabel('Efectivo al recoger', { exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByLabel('Ubicación o dirección')).toBeVisible();
 });
 
 test('blocks rapid double submission synchronously and disables the action', async ({
@@ -299,7 +293,7 @@ test('blocks rapid double submission synchronously and disables the action', asy
     });
   });
   await openOrderWithSavedCart(page);
-  await completeRequiredOrderFields(page, 'Recogida');
+  await completeRequiredOrderFields(page);
 
   await page.locator('.order-form').evaluate((form) => {
     (form as HTMLFormElement).requestSubmit();
@@ -335,7 +329,7 @@ test('retains form and cart after a 500 and reuses the same key unchanged', asyn
     });
   });
   await openOrderWithSavedCart(page);
-  await completeRequiredOrderFields(page, 'Recogida');
+  await completeRequiredOrderFields(page);
 
   await page.getByRole('button', { name: 'Enviar pedido' }).click();
   const failure = page.locator('.order-submit-error');
@@ -378,7 +372,7 @@ test('keeps the recovery key after a conflict instead of silently creating anoth
     });
   });
   await openOrderWithSavedCart(page);
-  await completeRequiredOrderFields(page, 'Recogida');
+  await completeRequiredOrderFields(page);
 
   await page.getByRole('button', { name: 'Enviar pedido' }).click();
   await expect(page.locator('.order-submit-error')).toContainText(
@@ -412,7 +406,7 @@ test('keeps the recovery key after edits while a failed submission may still exi
     });
   });
   await openOrderWithSavedCart(page);
-  await completeRequiredOrderFields(page, 'Recogida');
+  await completeRequiredOrderFields(page);
 
   await page.getByRole('button', { name: 'Enviar pedido' }).click();
   await expect.poll(() => submissions.length).toBe(1);
@@ -441,7 +435,6 @@ test('requires delivery location and preserves active form progress on error', a
   await openOrderWithSavedCart(page);
   await page.getByLabel('Nombre completo').fill('Ana López');
   await page.getByLabel('Teléfono').fill('5555 5555');
-  await page.getByLabel('Envío', { exact: true }).check();
   await page
     .getByRole('radio', { name: 'Transferencia bancaria', exact: true })
     .check();
@@ -456,41 +449,10 @@ test('requires delivery location and preserves active form progress on error', a
   await expect(errorSummary).toBeFocused();
   await expect(page.getByLabel('Nombre completo')).toHaveValue('Ana López');
   await expect(page.getByLabel('Teléfono')).toHaveValue('5555 5555');
-  await expect(page.getByLabel('Envío', { exact: true })).toBeChecked();
   await expect(page.getByLabel('Notas opcionales')).toHaveValue(
     'Sin servilletas',
   );
   await expect(date).not.toHaveValue('');
-});
-
-test('clears a delivery-only error when switching back to pickup without stealing focus', async ({
-  page,
-}) => {
-  await openOrderWithSavedCart(page);
-  await completeRequiredOrderFields(page, 'Envío');
-  await page.getByLabel('Ubicación o dirección').fill('');
-  await page.getByRole('button', { name: 'Enviar pedido' }).click();
-
-  const errorSummary = page.getByRole('main').getByRole('alert');
-  await expect(errorSummary).toBeFocused();
-  await expect(
-    errorSummary.getByRole('link', {
-      name: 'Ubicación o dirección: Ingresa la ubicación de entrega.',
-    }),
-  ).toHaveAttribute('href', '#order-location');
-
-  const pickup = page.getByLabel('Recogida');
-  await pickup.check();
-
-  await expect(pickup).toBeFocused();
-  await expect(errorSummary).toHaveCount(0);
-  await expect(page.locator('a[href="#order-location"]')).toHaveCount(0);
-  await expect(page.locator('#order-location')).toHaveCount(0);
-  await expect(
-    page.getByText('Solicita información de recogida por WhatsApp', {
-      exact: true,
-    }),
-  ).toBeVisible();
 });
 
 test('gives the focused error summary and recovery links visible target geometry', async ({
@@ -539,27 +501,12 @@ test('marks every custom-validated required order field in the markup', async ({
     'required',
     '',
   );
-  await expect(page.getByLabel('Recogida')).toHaveAttribute('required', '');
-  await expect(page.getByLabel('Envío', { exact: true })).toHaveAttribute(
-    'required',
-    '',
-  );
-  await expect(page.getByLabel('Ubicación o dirección')).toHaveCount(0);
   await expect(
     page.getByRole('radio', { name: 'Transferencia bancaria', exact: true }),
   ).toHaveAttribute('required', '');
   await expect(
-    page.getByRole('radio', { name: 'Efectivo al recoger', exact: true }),
-  ).toHaveAttribute('required', '');
-
-  await page.getByLabel('Envío', { exact: true }).check();
-  await expect(
     page.getByRole('radio', { name: 'Efectivo contra entrega', exact: true }),
   ).toHaveAttribute('required', '');
-  await expect(
-    page.getByRole('radio', { name: 'Efectivo al recoger', exact: true }),
-  ).toHaveCount(0);
-
   await expect(page.getByLabel('Ubicación o dirección')).toHaveAttribute(
     'required',
     '',
@@ -572,7 +519,7 @@ test('order fields follow a logical keyboard sequence', async ({ page }) => {
   const orderControls = page.locator(
     '.order-form :is(input, textarea, button)',
   );
-  await expect(orderControls).toHaveCount(9);
+  await expect(orderControls).toHaveCount(11);
 
   const name = page.getByLabel('Nombre completo');
   await name.focus();
@@ -580,7 +527,15 @@ test('order fields follow a logical keyboard sequence', async ({ page }) => {
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('Teléfono')).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByLabel('Recogida')).toBeFocused();
+  await expect(page.getByLabel('Ubicación o dirección')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('checkbox', { name: /Quiero usar el mapa/ }),
+  ).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('button', { name: 'Continuar con cotización manual' }),
+  ).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('Fecha solicitada')).toBeFocused();
 
@@ -595,12 +550,14 @@ test('order fields follow a logical keyboard sequence', async ({ page }) => {
   expect(controls).toEqual([
     'order-name',
     'order-phone',
-    'pickup',
-    'delivery',
+    'order-location',
+    'on',
+    'Buscar dirección en el mapa',
+    'Continuar con cotización manual',
     'order-requestedDate',
     'order-notes',
     'BANK_TRANSFER',
-    'CASH_PICKUP',
+    'CASH_DELIVERY',
     'Enviar pedido',
   ]);
 
@@ -611,7 +568,7 @@ test('order fields follow a logical keyboard sequence', async ({ page }) => {
     exact: true,
   });
   const cash = page.getByRole('radio', {
-    name: 'Efectivo al recoger',
+    name: 'Efectivo contra entrega',
     exact: true,
   });
   await expect(transfer).toBeFocused();
@@ -726,7 +683,7 @@ test('recovers a saved order after a lost response and reload without resubmitti
     await route.abort('failed');
   });
   await openOrderWithSavedCart(page);
-  await completeRequiredOrderFields(page, 'Recogida');
+  await completeRequiredOrderFields(page);
   await page.getByLabel('Teléfono').fill('43001199');
   await page.getByRole('button', { name: 'Enviar pedido' }).click();
   await expect(page.locator('.order-submit-error')).toBeVisible();
@@ -767,7 +724,7 @@ test('does not submit customer data when the browser cannot retain its recovery 
     await route.abort();
   });
   await openOrderWithSavedCart(page);
-  await completeRequiredOrderFields(page, 'Recogida');
+  await completeRequiredOrderFields(page);
   await page.getByRole('button', { name: 'Enviar pedido' }).click();
   await expect(page.locator('.order-submit-error')).toContainText(
     'No pudimos comprobar tu pedido guardado',
@@ -813,7 +770,7 @@ test('concurrent tabs share one recoverable checkout instead of creating two ord
   await Promise.all(
     [first, second].map(async (tab) => {
       await openOrderWithSavedCart(tab);
-      await completeRequiredOrderFields(tab, 'Recogida');
+      await completeRequiredOrderFields(tab);
       await tab.getByLabel('Teléfono').fill('43001200');
     }),
   );
@@ -844,7 +801,7 @@ test('rejects edited details when retrying an order whose response was lost', as
     else await route.fulfill({ response });
   });
   await openOrderWithSavedCart(page);
-  await completeRequiredOrderFields(page, 'Recogida');
+  await completeRequiredOrderFields(page);
   await page.getByLabel('Teléfono').fill('43001201');
   await page.getByRole('button', { name: 'Enviar pedido' }).click();
   await expect(page.locator('.order-submit-error')).toBeVisible();
@@ -870,7 +827,7 @@ test('does not retry an older form as a new order after another tab starts over'
     await route.abort('failed');
   });
   await openOrderWithSavedCart(page);
-  await completeRequiredOrderFields(page, 'Recogida');
+  await completeRequiredOrderFields(page);
   await page.getByLabel('Teléfono').fill('43001202');
   await page.getByRole('button', { name: 'Enviar pedido' }).click();
   await expect(page.locator('.order-submit-error')).toBeVisible();
@@ -1017,7 +974,8 @@ test('requires explicit acceptance again when a saved unpaid promotional total e
       data: {
         customerName: 'Cliente promoción',
         phone: '55551329',
-        fulfillment: 'pickup',
+        fulfillment: 'delivery',
+        deliveryLocation: 'Zona 10, Guatemala',
         paymentMethod: 'BANK_TRANSFER' as const,
         requestedDate: '2099-12-31',
         items: [{ productId: pretzelOriginalId, quantity: 5 }],
@@ -1025,6 +983,7 @@ test('requires explicit acceptance again when a saved unpaid promotional total e
     });
     expect(submitted.status()).toBe(201);
     const { order } = await submitted.json();
+    await setDeliveryQuote(order.publicId, 0);
     await page.goto(`/order/confirmation/${order.receiptToken}/`);
     await page
       .getByRole('button', {

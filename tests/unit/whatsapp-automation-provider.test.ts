@@ -11,7 +11,6 @@ const settings = {
   templateName: 'order_received',
   templateLanguage: 'es',
   templateBodyMaxCharacters: 5000,
-  publicAdminBaseUrl: 'https://example.test',
 };
 it('sends the complete body through an approved template to the selected recipient and reports acceptance only', async () => {
   const fetchImpl = vi.fn(async () =>

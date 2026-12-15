@@ -1,4 +1,5 @@
 import 'server-only';
+import { allowedOrderTransitions } from '@/domain/order-state';
 import { eq, sql } from 'drizzle-orm';
 import { orderPricingState } from '@/server/db/schema';
 
@@ -10,7 +11,6 @@ import { requireTrustedMutationOrigin } from '@/server/security/origin';
 
 import {
   AdminOrderError,
-  allowedOrderTransitions,
   revalidateAdminActorAfterOrderLock,
 } from './update-order';
 import {

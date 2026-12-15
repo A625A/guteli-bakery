@@ -1,6 +1,8 @@
 # Güteli en Oracle: preparación local
 
-Estado vigente al 25/10/2026: **no instalado ni publicado**. Leer primero el [checkpoint](CHECKPOINT.md) y la [secuencia de instalación actualizada](instalacion-ticket-05.md). Git técnico autorizado mediante PR; cuenta independiente y contenido sin aprobación. Las referencias de procedencia siguientes son históricas.
+**Archivo histórico.** La preparación de infraestructura y sus pruebas de instalación se conservan en el [checkout histórico](https://github.com/A625A/guteli-bakery/tree/32d13c88f7a1f055672b624ce29072a43d79a436/infra/oracle). Los pasos siguientes documentan ese checkout. La tienda vigente usa [Netlify y Neon](../netlify-neon.md).
+
+Estado al 25/10/2026: **no instalado ni publicado**. Leer primero el [checkpoint](CHECKPOINT.md) y la [secuencia de instalación actualizada](instalacion-ticket-05.md). Git técnico autorizado mediante PR; cuenta independiente y contenido sin aprobación. Las referencias de procedencia siguientes son históricas.
 
 Esta entrega prepara una demostración de la futura tienda oficial. Catálogo y carrito funcionan; el servidor rechaza pedidos/checkout públicos por defecto. No cobra, no envía WhatsApp automático y no recolecta datos de checkout. Catálogo, cuentas, OWNER/ADMIN y MFA conservan sus controles existentes. GTQ y horario de Guatemala permanecen.
 
@@ -12,12 +14,12 @@ Esta entrega prepara una demostración de la futura tienda oficial. Catálogo y 
 4. [Catálogo, cuentas, prácticas y lanzamiento](lanzamiento.md).
 5. [Matriz de validación y pendientes](validacion.md).
 
-| Categoría | Significado |
-|---|---|
-| PREPARADO LOCALMENTE | Archivos/configuración/procedimiento disponibles para revisión. |
-| VALIDADO LOCALMENTE | Una prueba ejecutada tiene evidencia en `artifacts/oracle-preparation/`. |
+| Categoría                         | Significado                                                                                           |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| PREPARADO LOCALMENTE              | Archivos/configuración/procedimiento disponibles para revisión.                                       |
+| VALIDADO LOCALMENTE               | Una prueba ejecutada tiene evidencia en `artifacts/oracle-preparation/`.                              |
 | PENDIENTE DE VALIDACIÓN EN ORACLE | Cuotas, capacidad, red, volúmenes Linux, contenedores ARM64, TLS público, reinicios y alertas reales. |
-| PENDIENTE DE AUTORIZACIÓN | Recursos, instalación, DNS, publicación, cuentas reales, programación y todo cambio de datos reales. |
+| PENDIENTE DE AUTORIZACIÓN         | Recursos, instalación, DNS, publicación, cuentas reales, programación y todo cambio de datos reales.  |
 
 ## Procedencia y aislamiento
 
