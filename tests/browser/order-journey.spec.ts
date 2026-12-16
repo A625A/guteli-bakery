@@ -96,6 +96,36 @@ test('creates a durable delivery order and renders only its public receipt', asy
   ).toBeVisible();
 });
 
+test('allows a second purchase after a confirmed order without a restart prompt', async ({
+  page,
+}) => {
+  await openOrderWithSavedCart(page);
+  await completeRequiredOrderFields(page);
+  await page.getByLabel('Teléfono').fill('43001281');
+  await page.getByRole('button', { name: 'Enviar pedido' }).click();
+  await expect(
+    page.getByRole('heading', { name: '¡Pedido recibido!' }),
+  ).toBeVisible({ timeout: 15_000 });
+  const firstReceipt = page.url();
+  // The cart fixture repopulates the same items on a new visit.
+  await page.goto('/cart/');
+  await expect(page.getByLabel('Nombre completo')).toBeVisible();
+  await expect(page.getByText('Quiero crear otro pedido')).toHaveCount(0);
+  await expect(page.getByText(/aviso de respaldo/)).toHaveCount(0);
+  await page.getByText('Ver zonas de entrega').click();
+  await expect(page.locator('.delivery-zones')).toContainText('Fraijanes');
+  if (process.env.DELIVERY_MAPS_ENABLED === 'false') {
+    await expect(page.getByLabel(/Quiero usar el mapa/)).toHaveCount(0);
+  }
+  await completeRequiredOrderFields(page);
+  await page.getByLabel('Teléfono').fill('43001281');
+  await page.getByRole('button', { name: 'Enviar pedido' }).click();
+  await expect(
+    page.getByRole('heading', { name: '¡Pedido recibido!' }),
+  ).toBeVisible({ timeout: 15_000 });
+  expect(page.url()).not.toBe(firstReceipt);
+});
+
 test('offers a menu recovery path when the cart is empty', async ({ page }) => {
   await page.goto('/cart/');
 
@@ -526,6 +556,8 @@ test('order fields follow a logical keyboard sequence', async ({ page }) => {
   await expect(name).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('Teléfono')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByText('Ver zonas de entrega')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('Ubicación o dirección')).toBeFocused();
   await page.keyboard.press('Tab');

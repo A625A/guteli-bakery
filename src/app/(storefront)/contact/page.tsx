@@ -1,3 +1,4 @@
+import { DeliveryZones } from '@/components/order/DeliveryZones';
 import { operationalCopy, siteConfig } from '@/content/business';
 import { publicSiteConfig } from '@/config/public-site';
 import { buildWhatsAppUrl } from '@/lib/whatsapp';
@@ -53,12 +54,13 @@ export default function ContactPage() {
           aria-labelledby="contact-guidance-title"
         >
           <p className="eyebrow">Antes de solicitar</p>
-          <h2 id="contact-guidance-title">Información por confirmar</h2>
+          <h2 id="contact-guidance-title">Entregas y pedidos</h2>
           <ul>
             <li>{operationalCopy.deliveryCost}</li>
             <li>Solo entregas.</li>
             <li>{operationalCopy.confirmation}</li>
           </ul>
+          <DeliveryZones />
         </section>
       </div>
     </main>

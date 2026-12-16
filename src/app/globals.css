@@ -1432,6 +1432,23 @@ button:disabled,
   font-weight: 800;
 }
 
+.delivery-zones summary {
+  cursor: pointer;
+  padding-block: var(--space-3);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.delivery-zones ul {
+  padding-left: 1.25rem;
+  line-height: 1.6;
+}
+
+.delivery-zones p {
+  color: var(--color-text-muted);
+}
+
 .fulfillment-guidance {
   margin: 0;
   color: var(--color-text-muted);

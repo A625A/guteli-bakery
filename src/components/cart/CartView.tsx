@@ -6,17 +6,22 @@ import { useState, type ChangeEvent } from 'react';
 import { useCart } from '@/components/cart/CartProvider';
 import { ProductArtwork } from '@/components/menu/ProductArtwork';
 import { ProductPrice } from '@/components/menu/ProductPrice';
-import { CheckoutRecovery } from '@/components/order/CheckoutRecovery';
+import {
+  CheckoutRecovery,
+  type CheckoutReady,
+} from '@/components/order/CheckoutRecovery';
 import { OrderRequest } from '@/components/order/OrderRequest';
 import { operationalCopy } from '@/content/business';
 import { formatGTQ } from '@/lib/money';
 
 export function CartView({
   commercialEnabled = false,
+  mapsEnabled = false,
 }: {
   commercialEnabled?: boolean;
+  mapsEnabled?: boolean;
 }) {
-  const [checkoutAvailable, setCheckoutAvailable] = useState(false);
+  const [checkout, setCheckout] = useState<CheckoutReady>(null);
   const {
     items,
     hydrated,
@@ -48,7 +53,7 @@ export function CartView({
       </header>
 
       {commercialEnabled ? (
-        <CheckoutRecovery onAvailable={setCheckoutAvailable} />
+        <CheckoutRecovery onAvailable={setCheckout} />
       ) : (
         <p role="status">
           Modo demostración: puedes explorar productos y ajustar tu carrito. Los
@@ -166,15 +171,19 @@ export function CartView({
               <p className="cart-totals__payment">
                 El pago se coordina con la tienda.
               </p>
-              {commercialEnabled ? (
+              {commercialEnabled && checkout ? (
                 <a className="cart-totals__continue" href="#cart-checkout">
                   Continuar con mi pedido
                 </a>
               ) : null}
             </aside>
           </div>
-          {commercialEnabled && checkoutAvailable ? (
-            <OrderRequest embedded />
+          {commercialEnabled && checkout ? (
+            <OrderRequest
+              embedded
+              mapsEnabled={mapsEnabled}
+              previousOrderId={checkout.previousOrderId}
+            />
           ) : null}
         </>
       )}
