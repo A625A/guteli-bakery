@@ -129,6 +129,12 @@ test('owner sees the environment state and manages the address with a real step-
   await expect(testEmail).toBeDisabled();
   if (preview) {
     await expect(
+      page.getByText(/Falta configurar la aplicación de Google/),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Conectar Gmail' }),
+    ).toHaveCount(0);
+    await expect(
       panel.getByText('No disponible en este entorno'),
     ).toBeVisible();
     await expect(send).toBeDisabled();

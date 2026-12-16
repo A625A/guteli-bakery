@@ -1,6 +1,10 @@
 import type { OwnerEmailRequest } from './email-message';
 
-type Result =
+import type { EmailProviderSettings } from './email-settings';
+import { sendGmail } from './gmail';
+
+export type Result =
+  | { kind: 'unknown'; code: 'EMAIL_SEND_OUTCOME_UNKNOWN' }
   | { kind: 'accepted'; providerMessageId: string }
   | {
       kind: 'retryable';
@@ -57,4 +61,20 @@ export async function sendOwnerEmail({
   } catch {
     return { kind: 'retryable', code: 'EMAIL_SEND_OUTCOME_UNKNOWN' };
   }
+}
+
+export function sendConfiguredEmail(
+  settings: EmailProviderSettings,
+  payload: OwnerEmailRequest,
+  idempotencyKey: string,
+  fetchImpl?: typeof fetch,
+) {
+  if (settings.EMAIL_PROVIDER === 'gmail')
+    return sendGmail(settings, payload, fetchImpl);
+  return sendOwnerEmail({
+    apiKey: settings.RESEND_API_KEY,
+    payload,
+    idempotencyKey,
+    fetchImpl,
+  });
 }

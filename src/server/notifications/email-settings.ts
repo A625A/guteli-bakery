@@ -4,7 +4,7 @@ import { commercialOrdersEnabled } from '../config/commerce';
 
 export const emailAddress = z.string().trim().max(254).pipe(z.email());
 
-const providerSchema = z.object({
+const resendSchema = z.object({
   DEPLOYMENT_PLATFORM: z.literal('netlify'),
   EMAIL_PROVIDER_READY: z.literal('true'),
   EMAIL_PROVIDER: z.literal('resend'),
@@ -13,9 +13,25 @@ const providerSchema = z.object({
     (value) => !value.toLowerCase().endsWith('@resend.dev'),
   ),
 });
+const gmailSchema = z.object({
+  DEPLOYMENT_PLATFORM: z.literal('netlify'),
+  EMAIL_PROVIDER_READY: z.literal('true'),
+  EMAIL_PROVIDER: z.literal('gmail'),
+  EMAIL_FROM: emailAddress.refine((value) => value.endsWith('@gmail.com')),
+  GMAIL_CLIENT_ID: z
+    .string()
+    .regex(/^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/),
+  GMAIL_CLIENT_SECRET: z.string().min(20),
+  GMAIL_TOKEN_KEY: z.string().regex(/^[a-f0-9]{64}$/),
+});
+export type GmailSettings = z.infer<typeof gmailSchema>;
+const providerSchema = z.discriminatedUnion('EMAIL_PROVIDER', [
+  resendSchema,
+  gmailSchema,
+]);
 const orderSchema = z.object({
   EMAIL_NOTIFICATIONS_ENABLED: z.literal('true'),
-  EMAIL_TEST_CONFIRMED: z.literal('true'),
+  EMAIL_TEST_CONFIRMED: z.literal('true').optional(),
   EMAIL_ADMIN_ORIGIN: z.url().refine((value) => {
     const url = new URL(value);
     return (
@@ -52,6 +68,12 @@ export function readEmailSettings(
 ): EmailSettings | null {
   if (!commercialOrdersEnabled(env)) return null;
   const provider = readEmailProviderSettings(env, deployContext);
+  // The Gmail callback performs its own test send before storing the grant.
+  if (
+    provider?.EMAIL_PROVIDER === 'resend' &&
+    env.EMAIL_TEST_CONFIRMED !== 'true'
+  )
+    return null;
   const order = orderSchema.safeParse(env);
   return provider && order.success ? { ...provider, ...order.data } : null;
 }
@@ -62,7 +84,9 @@ export function emailProviderFingerprint(settings: EmailProviderSettings) {
       JSON.stringify([
         settings.EMAIL_PROVIDER,
         settings.EMAIL_FROM,
-        settings.RESEND_API_KEY,
+        settings.EMAIL_PROVIDER === 'gmail'
+          ? settings.GMAIL_CLIENT_ID
+          : settings.RESEND_API_KEY,
       ]),
     )
     .digest('hex');
