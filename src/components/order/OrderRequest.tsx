@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { DeliveryZones } from './DeliveryZones';
 import { DeliveryLocation } from './DeliveryLocation';
 import type { DeliverySelection } from '@/domain/delivery';
 import {
@@ -19,7 +20,7 @@ import {
 } from 'react';
 
 import { useCart } from '@/components/cart/CartProvider';
-import { operationalCopy, siteConfig } from '@/content/business';
+import { siteConfig } from '@/content/business';
 import {
   buildCreateOrderRequest,
   validateOrder,
@@ -29,7 +30,10 @@ import {
 } from '@/domain/order';
 import { getMinimumOrderDate } from '@/lib/date';
 import { submitOrder } from '@/lib/order-api';
-import { checkoutSession } from '@/lib/checkout-session';
+import {
+  checkoutSession,
+  rememberCompletedOrder,
+} from '@/lib/checkout-session';
 
 const initialValues: OrderFormValues = {
   name: '',
@@ -52,7 +56,15 @@ const fieldLabels: Record<keyof OrderFormValues, string> = {
   whatsappOptIn: 'Confirmaciones por WhatsApp',
 };
 
-export function OrderRequest({ embedded = false }: { embedded?: boolean }) {
+export function OrderRequest({
+  embedded = false,
+  mapsEnabled,
+  previousOrderId,
+}: {
+  embedded?: boolean;
+  mapsEnabled: boolean;
+  previousOrderId?: string;
+}) {
   const router = useRouter();
   const { clearCart, hydrated, lines, items, pricingAvailable, subtotal } =
     useCart();
@@ -156,7 +168,10 @@ export function OrderRequest({ embedded = false }: { embedded?: boolean }) {
     setCheckoutState({ kind: 'SUBMITTING' });
 
     try {
-      const prepared = await checkoutSession('prepare');
+      const prepared =
+        previousOrderId && !submittedKeyRef.current
+          ? await checkoutSession('new', previousOrderId)
+          : await checkoutSession('prepare');
       if (
         submittedKeyRef.current &&
         submittedKeyRef.current !== prepared.idempotencyKey
@@ -182,6 +197,7 @@ export function OrderRequest({ embedded = false }: { embedded?: boolean }) {
         receiptToken: result.order.receiptToken,
       });
       clearCart();
+      rememberCompletedOrder(result.order.publicId);
       router.push(
         `/order/confirmation/${encodeURIComponent(result.order.receiptToken)}/`,
       );
@@ -330,8 +346,9 @@ export function OrderRequest({ embedded = false }: { embedded?: boolean }) {
             <fieldset className="order-form__section" disabled={submitting}>
               <legend>Entrega del pedido</legend>
               <p className="fulfillment-guidance">
-                Solo entregas. {operationalCopy.deliveryCost}.
+                Solo entregas. Te confirmaremos el costo de envío por WhatsApp.
               </p>
+              <DeliveryZones />
               <div className="form-field">
                 <label htmlFor="order-location">Ubicación o dirección</label>
                 <textarea
@@ -353,13 +370,15 @@ export function OrderRequest({ embedded = false }: { embedded?: boolean }) {
                   </p>
                 ) : null}
               </div>
-              <DeliveryLocation
-                key={values.location}
-                address={values.location}
-                subtotal={subtotal}
-                onChange={setDeliverySelection}
-                onPendingChange={setDeliveryPending}
-              />
+              {mapsEnabled && (
+                <DeliveryLocation
+                  key={values.location}
+                  address={values.location}
+                  subtotal={subtotal}
+                  onChange={setDeliverySelection}
+                  onPendingChange={setDeliveryPending}
+                />
+              )}
               <div className="form-field">
                 <label htmlFor="order-requestedDate">Fecha solicitada</label>
                 <input
@@ -448,10 +467,8 @@ export function OrderRequest({ embedded = false }: { embedded?: boolean }) {
             <p className="order-privacy">
               Tu nombre, teléfono, ubicación de entrega y notas se usan para
               procesar, contactarte y coordinar el pedido. Al guardarlo podrás
-              abrir WhatsApp y pulsar Enviar para compartir el resumen. La
-              tienda también recibirá un aviso de respaldo por correo cuando el
-              servicio esté habilitado. Guarda tu enlace privado para consultar
-              el estado.
+              abrir WhatsApp y pulsar Enviar para compartir el resumen. Guarda
+              tu enlace privado para consultar el estado.
             </p>
 
             <button

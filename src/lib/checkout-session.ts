@@ -1,6 +1,25 @@
 import { z } from 'zod';
 import { acceptedOrderSchema } from './order-api';
 
+// Only the public reference, never the receipt link or customer data.
+const completedOrderKey = 'guteli-completed-order';
+
+export function rememberCompletedOrder(publicId: string) {
+  try {
+    sessionStorage.setItem(completedOrderKey, publicId);
+  } catch {
+    // Keep explicit recovery when browser storage is unavailable.
+  }
+}
+
+export function wasCompleted(publicId: string) {
+  try {
+    return sessionStorage.getItem(completedOrderKey) === publicId;
+  } catch {
+    return false;
+  }
+}
+
 const responseSchema = z
   .object({
     order: acceptedOrderSchema.nullable(),

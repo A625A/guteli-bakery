@@ -121,6 +121,9 @@ test('map choice, movement, price invalidation and signed payload preserve the c
 test('disabled provider and failed tiles retain text-only manual checkout', async ({
   page,
 }) => {
+  await page.route('**/api/delivery/search', (route) =>
+    route.fulfill({ json: { status: 'unavailable', results: [] } }),
+  );
   await open(page);
   await search(page);
   await expect(
