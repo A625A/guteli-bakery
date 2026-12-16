@@ -1,7 +1,10 @@
 import { access, constants, lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import journal from '../../../drizzle/meta/_journal.json';
-import { OWNER_EMAIL_SETTINGS_ID } from '@/server/notifications/email-destination';
+import {
+  BACKUP_EMAIL_SETTINGS_ID,
+  OWNER_EMAIL_SETTINGS_ID,
+} from '@/server/notifications/email-destination';
 import { privateHeaders } from '@/server/privacy/headers';
 import { isNetlify } from '@/server/config/platform';
 import { NetlifyObjectStorage } from '@/server/storage/netlify-storage';
@@ -27,9 +30,9 @@ export async function GET() {
       ...{ query_timeout: 1000 },
     });
     const emailQuery = {
-      text: `select has_table_privilege(current_user, 'public.owner_email_settings', 'UPDATE') as writable
-             from public.owner_email_settings where id = $1`,
-      values: [OWNER_EMAIL_SETTINGS_ID],
+      text: `select count(*) = 2 and has_table_privilege(current_user, 'public.owner_email_settings', 'UPDATE') as writable
+             from public.owner_email_settings where id in ($1, $2)`,
+      values: [OWNER_EMAIL_SETTINGS_ID, BACKUP_EMAIL_SETTINGS_ID],
       query_timeout: 1000,
     };
     const email = await pool.query(emailQuery);

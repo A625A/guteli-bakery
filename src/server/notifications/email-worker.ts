@@ -42,11 +42,11 @@ export async function processNextOwnerEmail({
 }: Options) {
   if (!settings) return 'DISABLED';
   const prepared = await database.transaction(async (transaction) => {
-    const destination = activeEmailDestination(
+    const primary = activeEmailDestination(
       await readOwnerEmailDestination(transaction, 'share'),
       settings,
     );
-    if (!destination) return { disabled: true as const };
+    if (!primary) return { disabled: true as const };
     const [event] = await transaction
       .select()
       .from(outboxEvents)
@@ -62,7 +62,7 @@ export async function processNextOwnerEmail({
         ),
       )
       .orderBy(
-        sql`CASE WHEN ${outboxEvents.payload}->'ownerEmail'->>'destinationRevision' = ${destination.revision} THEN 0 ELSE 1 END`,
+        sql`CASE WHEN ${outboxEvents.payload}->'ownerEmail'->>'destinationRevision' = ${primary.revision} THEN 0 ELSE 1 END`,
         asc(outboxEvents.createdAt),
         asc(outboxEvents.id),
       )
@@ -88,8 +88,18 @@ export async function processNextOwnerEmail({
     if (!event.payload.ownerEmail || !event.dedupeKey)
       return block('EMAIL_INVALID_EVENT');
     const data = event.payload.ownerEmail;
-    if (data.destinationRevision !== destination.revision)
+    if (data.destinationRevision !== primary.revision)
       return block('EMAIL_DESTINATION_CHANGED', event.attempts > 0);
+    let destination = primary;
+    if (data.usingBackup) {
+      const backup = activeEmailDestination(
+        await readOwnerEmailDestination(transaction, 'share', 'backup'),
+        settings,
+      );
+      if (!backup || backup.revision !== data.backupRevision)
+        return block('EMAIL_DESTINATION_CHANGED', event.attempts > 0);
+      destination = backup;
+    }
     const configurationFingerprint = fingerprint(settings, destination.email);
     if (
       data.frozen &&
@@ -137,7 +147,9 @@ export async function processNextOwnerEmail({
   const result = await sendOwnerEmail({
     apiKey: settings.RESEND_API_KEY,
     payload: prepared.frozen.request,
-    idempotencyKey: prepared.event.dedupeKey!,
+    idempotencyKey: prepared.event.payload.ownerEmail?.usingBackup
+      ? prepared.event.dedupeKey + ':backup'
+      : prepared.event.dedupeKey!,
     fetchImpl,
   });
   const claim = and(
@@ -157,6 +169,31 @@ export async function processNextOwnerEmail({
       })
       .where(claim);
     return 'ACCEPTED';
+  }
+  const data = prepared.event.payload.ownerEmail;
+  // A timeout can still mean acceptance. Only a definitive rejection switches inboxes.
+  if (
+    result.kind === 'permanent_failure' &&
+    data?.backupRevision &&
+    !data.usingBackup
+  ) {
+    await database
+      .update(outboxEvents)
+      .set({
+        payload: {
+          ...prepared.event.payload,
+          ownerEmail: { ...data, usingBackup: true, frozen: undefined },
+        },
+        attempts: 0,
+        attemptToken: null,
+        leaseExpiresAt: null,
+        deliveryStatus: 'QUEUED',
+        lastErrorCode: result.code,
+        nextAttemptAt: now(),
+        updatedAt: now(),
+      })
+      .where(claim);
+    return 'RETRY';
   }
   const retry =
     result.kind === 'retryable' && prepared.event.attempts + 1 < MAX_ATTEMPTS;

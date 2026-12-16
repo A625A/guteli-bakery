@@ -29,6 +29,8 @@ export type OrderOutboxPayload = {
   requestId: string;
   ownerEmail?: {
     destinationRevision?: string;
+    backupRevision?: string;
+    usingBackup?: boolean;
     snapshot: import('../../notifications/email-message').OwnerEmailSnapshot;
     frozen?: import('../../notifications/email-message').FrozenOwnerEmail;
   };
@@ -204,7 +206,7 @@ export const operationalChecks = pgTable(
   ],
 );
 
-// Singleton initialized by migration. The runtime may only read and update it.
+// One fixed row per recipient, initialized by migration. The runtime may only read and update it.
 export const ownerEmailSettings = pgTable(
   'owner_email_settings',
   {
@@ -221,13 +223,15 @@ export const ownerEmailSettings = pgTable(
   },
   (table) => [
     check(
-      'owner_email_singleton',
-      sql`${table.id} = '00000000-0000-4000-8000-000000000001'`,
+      'owner_email_destinations',
+      sql`${table.id} IN ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002')`,
     ),
     check(
       'owner_email_verification_state',
       sql`(${table.challengeDigest} IS NULL) = (${table.challengeExpiresAt} IS NULL)
-        AND (${table.email} IS NULL) = (${table.providerFingerprint} IS NULL)
+        AND (${table.providerFingerprint} IS NULL OR ${table.email} IS NOT NULL)
+        AND (${table.providerFingerprint} IS NOT NULL OR
+          (${table.verifiedAt} IS NULL AND ${table.challengeDigest} IS NULL))
         AND (${table.verifiedAt} IS NULL OR
           (${table.email} IS NOT NULL AND ${table.challengeDigest} IS NULL))
         AND (${table.challengeDigest} IS NULL OR ${table.email} IS NOT NULL)

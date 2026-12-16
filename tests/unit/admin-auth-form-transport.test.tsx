@@ -22,6 +22,7 @@ describe('native submission of administrative authentication forms', () => {
       'owner backup email verification',
       () => (
         <OwnerEmailForm
+          slot="backup"
           initial={{
             email: null,
             revision: '00000000-0000-4000-8000-000000000001',

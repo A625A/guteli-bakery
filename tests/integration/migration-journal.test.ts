@@ -15,7 +15,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import journal from '../../drizzle/meta/_journal.json';
-import snapshot from '../../drizzle/meta/0019_snapshot.json';
+import snapshot from '../../drizzle/meta/0020_snapshot.json';
 import { requireTestDatabaseUrl } from '@/test/database-url';
 
 const pool = new Pool({
@@ -33,9 +33,9 @@ beforeAll(async () => {
 });
 afterAll(() => pool.end());
 
-it('installs all 20 migrations in order, verifies hashes and reruns without changes', async () => {
+it('installs all 21 migrations in order, verifies hashes and reruns without changes', async () => {
   expect(journal.entries.map((e) => e.idx)).toEqual(
-    Array.from({ length: 20 }, (_, i) => i),
+    Array.from({ length: 21 }, (_, i) => i),
   );
   const { rows } = await pool.query(
     'select hash, created_at from drizzle.__drizzle_migrations order by id',
@@ -176,7 +176,9 @@ it.each([17, 19])(
             'SELECT email, enabled, verified_at FROM owner_email_settings',
           )
         ).rows,
-      ).toEqual([{ email: null, enabled: false, verified_at: null }]);
+      ).toEqual(
+        Array(2).fill({ email: null, enabled: false, verified_at: null }),
+      );
       expect(
         (
           await pool.query(

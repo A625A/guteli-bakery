@@ -13,14 +13,18 @@ export const metadata: Metadata = {
 export default async function OwnerSettingsPage() {
   const actor = await requireVerifiedAdminSession();
   if (actor.role !== 'OWNER') notFound();
-  const settings = await getOwnerEmailStatus(actor);
+  const [primary, backup] = await Promise.all([
+    getOwnerEmailStatus(actor),
+    getOwnerEmailStatus(actor, 'backup'),
+  ]);
 
   return (
     <main className="admin-dashboard" id="main-content" tabIndex={-1}>
       <header className="admin-dashboard__heading">
         <h1>Configuración de la tienda</h1>
       </header>
-      <OwnerEmailForm initial={settings} />
+      <OwnerEmailForm initial={primary} slot="primary" />
+      <OwnerEmailForm initial={backup} slot="backup" />
       <div id="confirmar-identidad">
         <SecurityStepUp description="Confirma tu identidad con tu autenticador. Tendrás diez minutos para modificar el correo, verificarlo, activar los avisos o pedir una prueba." />
       </div>

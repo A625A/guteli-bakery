@@ -1,3 +1,4 @@
+import { OWNER_EMAIL_SETTINGS_ID } from '../../src/server/notifications/email-destination';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { base32 } from '@better-auth/utils/base32';
@@ -322,7 +323,10 @@ export async function runtimeRoleSmoke(pool: Pool, expectedRole: string) {
         return Response.json({ id: 'synthetic-verification-email' });
       }) satisfies typeof fetch,
     };
-    const [initialEmailSettings] = await db.select().from(ownerEmailSettings);
+    const [initialEmailSettings] = await db
+      .select()
+      .from(ownerEmailSettings)
+      .where(eq(ownerEmailSettings.id, OWNER_EMAIL_SETTINGS_ID));
     const issue = await updateOwnerEmail(
       ownerHeaders,
       {
@@ -334,7 +338,10 @@ export async function runtimeRoleSmoke(pool: Pool, expectedRole: string) {
       options,
     );
     assert.equal(issue.code, 'VERIFICATION_REQUESTED');
-    const [pending] = await db.select().from(ownerEmailSettings);
+    const [pending] = await db
+      .select()
+      .from(ownerEmailSettings)
+      .where(eq(ownerEmailSettings.id, OWNER_EMAIL_SETTINGS_ID));
     const verification = await updateOwnerEmail(
       ownerHeaders,
       {
@@ -346,7 +353,10 @@ export async function runtimeRoleSmoke(pool: Pool, expectedRole: string) {
       options,
     );
     assert.equal(verification.code, 'VERIFIED');
-    const [verified] = await db.select().from(ownerEmailSettings);
+    const [verified] = await db
+      .select()
+      .from(ownerEmailSettings)
+      .where(eq(ownerEmailSettings.id, OWNER_EMAIL_SETTINGS_ID));
     const enabled = await updateOwnerEmail(
       ownerHeaders,
       {
