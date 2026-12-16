@@ -9,7 +9,7 @@ import {
 import { buildOwnerOrderEmail } from './email-message';
 import type { EmailSettings } from './email-settings';
 import { OWNER_EMAIL_EVENT } from './email-outbox';
-import { sendOwnerEmail } from './email-provider';
+import { sendConfiguredEmail } from './email-provider';
 
 const MAX_ATTEMPTS = 5;
 // Stop conservatively before Resend's 24h key expiry. A late ambiguous retry could duplicate mail.
@@ -21,7 +21,9 @@ const fingerprint = (settings: EmailSettings, email: string) =>
         settings.EMAIL_FROM,
         email,
         settings.EMAIL_ADMIN_ORIGIN,
-        settings.RESEND_API_KEY,
+        settings.EMAIL_PROVIDER === 'gmail'
+          ? settings.GMAIL_CLIENT_ID
+          : settings.RESEND_API_KEY,
       ]),
     )
     .digest('hex');
@@ -87,6 +89,12 @@ export async function processNextOwnerEmail({
       return block('EMAIL_BEFORE_ACTIVATION');
     if (!event.payload.ownerEmail || !event.dedupeKey)
       return block('EMAIL_INVALID_EVENT');
+    // Gmail has no idempotency key. A worker lost after transmission cannot safely replay it.
+    if (
+      settings.EMAIL_PROVIDER === 'gmail' &&
+      event.deliveryStatus === 'SENDING'
+    )
+      return block('EMAIL_SEND_OUTCOME_UNKNOWN', true);
     const data = event.payload.ownerEmail;
     if (data.destinationRevision !== primary.revision)
       return block('EMAIL_DESTINATION_CHANGED', event.attempts > 0);
@@ -144,14 +152,14 @@ export async function processNextOwnerEmail({
   if (!prepared) return 'IDLE';
   if (prepared.disabled) return 'DISABLED';
   if (prepared.blocked) return 'BLOCKED';
-  const result = await sendOwnerEmail({
-    apiKey: settings.RESEND_API_KEY,
-    payload: prepared.frozen.request,
-    idempotencyKey: prepared.event.payload.ownerEmail?.usingBackup
+  const result = await sendConfiguredEmail(
+    settings,
+    prepared.frozen.request,
+    prepared.event.payload.ownerEmail?.usingBackup
       ? prepared.event.dedupeKey + ':backup'
       : prepared.event.dedupeKey!,
     fetchImpl,
-  });
+  );
   const claim = and(
     eq(outboxEvents.id, prepared.event.id),
     eq(outboxEvents.attemptToken, prepared.attemptToken),
@@ -162,7 +170,7 @@ export async function processNextOwnerEmail({
       .set({
         state: 'SENT',
         deliveryStatus: 'ACCEPTED',
-        providerMessageId: `resend:${result.providerMessageId}`,
+        providerMessageId: `${settings.EMAIL_PROVIDER}:${result.providerMessageId}`,
         lastErrorCode: null,
         leaseExpiresAt: null,
         updatedAt: now(),
@@ -211,7 +219,7 @@ export async function processNextOwnerEmail({
           ? 'FAILED'
           : 'UNKNOWN',
       lastErrorCode:
-        retry || result.kind === 'permanent_failure'
+        retry || result.kind !== 'retryable'
           ? result.code
           : 'EMAIL_RETRY_LIMIT',
       leaseExpiresAt: null,

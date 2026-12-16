@@ -32,7 +32,8 @@ import {
   type OwnerEmailDestination,
   type EmailSlot,
 } from './email-destination';
-import { sendOwnerEmail } from './email-provider';
+import { gmailConnected } from './gmail';
+import { sendConfiguredEmail } from './email-provider';
 import {
   emailAddress,
   emailProviderFingerprint,
@@ -159,6 +160,8 @@ export async function updateOwnerEmail(
   const actor = await requireOwner(headers);
   const provider = readEmailProviderSettings(env);
 
+  const awaitingGrant =
+    provider?.EMAIL_PROVIDER === 'gmail' && !(await gmailConnected(provider));
   const prepared = await db.transaction(async (tx) => {
     // Always lock in the same order, including concurrent changes to both addresses.
     const primary = await readOwnerEmailDestination(tx, 'update');
@@ -179,7 +182,14 @@ export async function updateOwnerEmail(
     const outcome = (
       code: Exclude<Outcome['code'], 'RATE_LIMITED'>,
       row = destination,
-    ) => ({ code, settings: describeDestination(row, env, now) });
+    ) => ({
+      code,
+      settings: describeDestination(
+        row,
+        awaitingGrant ? { ...env, EMAIL_PROVIDER_READY: 'false' } : env,
+        now,
+      ),
+    });
     if (change.revision !== destination.revision)
       return outcome('STALE_SETTINGS');
     async function audit(action: string) {
@@ -236,6 +246,7 @@ export async function updateOwnerEmail(
     }
 
     if (
+      awaitingGrant ||
       !provider ||
       (change.action !== 'enable' && env.EMAIL_SETTINGS_TEST_ENABLED !== 'true')
     )
@@ -332,16 +343,16 @@ export async function updateOwnerEmail(
   if (!('message' in prepared) || !prepared.message || !provider)
     return prepared;
   const { message, code, settings } = prepared;
-  const sent = await sendOwnerEmail({
-    apiKey: provider.RESEND_API_KEY,
-    idempotencyKey: `email:settings:${message.key}`,
-    payload: {
+  const sent = await sendConfiguredEmail(
+    provider,
+    {
       from: provider.EMAIL_FROM,
       to: [message.to],
       subject: message.subject,
       text: message.text,
     },
+    `email:settings:${message.key}`,
     fetchImpl,
-  });
+  );
   return { code: sent.kind === 'accepted' ? code : 'PROVIDER_ERROR', settings };
 }

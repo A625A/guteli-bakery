@@ -12,6 +12,17 @@ En el panel, abre **Configuración → Correo principal o Correo de respaldo** c
 
 El servidor conserva la configuración tras cerrar sesión, reiniciar o desplegar. Las operaciones por tienda se limitan a 5 solicitudes de código por hora, 10 validaciones por 15 minutos y 3 pruebas por hora en ventanas fijas. La verificación vincula la dirección con la configuración vigente del remitente y la clave de envío. Tras una rotación, el propietario debe verificar de nuevo y activar la nueva configuración.
 
+## Conectar Gmail de la tienda
+
+1. Desde la cuenta de la tienda, crea un proyecto de Google Cloud sin facturación y habilita Gmail API. En Google Auth Platform elige audiencia externa. Configura la aplicación para uso propio de la tienda con los permisos `openid`, `email` y `https://www.googleapis.com/auth/gmail.send`. Publica la pantalla para uso en producción. En Testing, el permiso de envío caduca a los siete días. Revisa los requisitos de Google si solicita verificación.
+2. Crea un cliente OAuth de aplicación web. Registra exactamente `https://guteli.netlify.app/api/admin/settings/gmail` como URI de redirección, sin barra final.
+3. En Netlify configura en producción las variables de servidor `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_TOKEN_KEY` (32 bytes aleatorios codificados en 64 caracteres hexadecimales), `EMAIL_PROVIDER=gmail`, `EMAIL_FROM` (Gmail de la tienda), `EMAIL_ADMIN_ORIGIN=https://guteli.netlify.app`, `EMAIL_SEND_AFTER` (instante de activación ISO con zona), `EMAIL_PROVIDER_READY=true`, `EMAIL_SETTINGS_TEST_ENABLED=true` y `EMAIL_NOTIFICATIONS_ENABLED=true`. Publica el paquete con esas variables. El envío de Gmail requiere una autorización cifrada y un destinatario activo. Conserva la clave de cifrado para las siguientes publicaciones.
+4. El propietario entra en Configuración, confirma su identidad y elige **Conectar Gmail**. Selecciona el Gmail de la tienda y permite enviar mensajes. La aplicación comprueba el buzón mediante Google, envía una prueba a esa cuenta y guarda el permiso cifrado en Netlify Blobs. Si el correo principal coincide, queda verificado y activo. Revisa la prueba y el estado del panel. Para otro destinatario sigue los pasos de verificación por código.
+5. En **Correo de respaldo** solicita el código, verifícalo y activa los avisos. Un rechazo definitivo del mensaje permite usar el respaldo. Un error de credenciales o de cuota afecta a ambos destinatarios. Si Gmail pudo recibir el mensaje pero se perdió la respuesta, revisa Enviados y el panel antes de cualquier reenvío.
+6. Para retirar acceso, desactiva los avisos en el panel y revoca la aplicación en las conexiones de la cuenta de Google. Para renovar el permiso, usa **Volver a autorizar Gmail**.
+
+[Autorización de Google](https://developers.google.com/identity/protocols/oauth2/web-server) · [Caducidad](https://developers.google.com/identity/protocols/oauth2#expiration) · [Gmail API](https://developers.google.com/workspace/gmail/api/guides/sending)
+
 ## Preparar Resend después de la autorización
 
 1. En el panel de Resend, añade un dominio o subdominio que pertenezca al negocio. Sigue los registros de envío que indique la consola y comprueba el estado verificado. Coordina SPF, DKIM y DMARC con el responsable del dominio. Usa una dirección de ese dominio como remitente de avisos. [Dominios verificados](https://resend.com/docs/dashboard/domains/introduction)
