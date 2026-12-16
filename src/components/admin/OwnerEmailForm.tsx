@@ -13,7 +13,15 @@ const verificationLabels = {
   unverified: 'Sin verificar',
 };
 
-export function OwnerEmailForm({ initial }: { initial: OwnerEmailStatus }) {
+export function OwnerEmailForm({
+  initial,
+  slot,
+}: {
+  initial: OwnerEmailStatus;
+  slot: 'primary' | 'backup';
+}) {
+  const label = slot === 'primary' ? 'Correo principal' : 'Correo de respaldo';
+  const prefix = 'owner-' + slot;
   const [settings, setSettings] = useState(initial);
   const [email, setEmail] = useState(initial.email ?? '');
   const [code, setCode] = useState('');
@@ -36,12 +44,13 @@ export function OwnerEmailForm({ initial }: { initial: OwnerEmailStatus }) {
       const response = await fetch('/api/admin/settings/email', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(change),
+        body: JSON.stringify({ ...change, slot }),
       });
       const result = await response.json();
       if (result.settings) {
         setSettings(result.settings);
         if (
+          change.action === 'save' ||
           change.action === 'request-verification' ||
           result.code === 'STALE_SETTINGS'
         )
@@ -66,11 +75,15 @@ export function OwnerEmailForm({ initial }: { initial: OwnerEmailStatus }) {
     }
   }
 
-  function requestVerification(event: FormEvent<HTMLFormElement>) {
+  function saveOrVerify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setCode('');
     void submit({
-      action: 'request-verification',
+      action:
+        (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') ===
+        'verify-email'
+          ? 'request-verification'
+          : 'save',
       revision: settings.revision,
       email,
     });
@@ -84,12 +97,13 @@ export function OwnerEmailForm({ initial }: { initial: OwnerEmailStatus }) {
   return (
     <section
       className="admin-panel admin-email-settings"
-      aria-labelledby="owner-email-heading"
+      aria-labelledby={prefix + '-heading'}
     >
-      <h2 id="owner-email-heading">Correo de respaldo para pedidos</h2>
+      <h2 id={prefix + '-heading'}>{label} para pedidos</h2>
       <p>
-        WhatsApp sigue siendo el canal principal. Usa este correo como respaldo
-        para enterarte de pedidos nuevos.
+        {slot === 'primary'
+          ? 'Aquí recibirás los avisos de pedidos nuevos.'
+          : 'Solo se usa si el proveedor rechaza el envío al correo principal.'}
       </p>
       <dl>
         <dt>Correo actual</dt>
@@ -105,7 +119,9 @@ export function OwnerEmailForm({ initial }: { initial: OwnerEmailStatus }) {
         <dt>Avisos de pedidos</dt>
         <dd>
           {settings.receivingOrders
-            ? 'Activos'
+            ? slot === 'backup'
+              ? 'En espera de un fallo del principal'
+              : 'Activos'
             : settings.enabled
               ? 'En pausa'
               : 'Desactivados'}
@@ -130,20 +146,16 @@ export function OwnerEmailForm({ initial }: { initial: OwnerEmailStatus }) {
         <summary>
           {settings.email
             ? 'Modificar correo o pedir otro código'
-            : 'Configurar correo de respaldo'}
+            : 'Configurar ' + label.toLowerCase()}
         </summary>
         <p>
-          Al solicitar un código se pausan los avisos. Puedes activarlos después
-          de verificar la dirección.
+          Cambiar esta dirección o pedir otro código pausa sus avisos hasta que
+          la verifiques y vuelvas a activarlos.
         </p>
-        <form
-          method="post"
-          action="/admin/login"
-          onSubmit={requestVerification}
-        >
-          <label htmlFor="owner-backup-email">Correo de respaldo</label>
+        <form method="post" action="/admin/login" onSubmit={saveOrVerify}>
+          <label htmlFor={prefix + '-email'}>{label}</label>
           <input
-            id="owner-backup-email"
+            id={prefix + '-email'}
             type="email"
             autoComplete="off"
             autoCapitalize="none"
@@ -153,26 +165,37 @@ export function OwnerEmailForm({ initial }: { initial: OwnerEmailStatus }) {
             value={email}
             onChange={(event) => setEmail(event.target.value)}
           />
-          <button type="submit" disabled={busy || !settings.testsAvailable}>
+          <button
+            type="submit"
+            value="save"
+            disabled={busy || email.trim() === settings.email}
+          >
+            Guardar correo
+          </button>
+          <button
+            type="submit"
+            value="verify-email"
+            disabled={busy || !settings.testsAvailable}
+          >
             Enviar código al correo
           </button>
         </form>
       </details>
       {settings.verification === 'pending' && (
         <form method="post" action="/admin/login" onSubmit={verify}>
-          <label htmlFor="owner-email-code">Código del correo</label>
+          <label htmlFor={prefix + '-email-code'}>Código del correo</label>
           <input
-            id="owner-email-code"
+            id={prefix + '-email-code'}
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
-            aria-describedby="owner-email-code-help"
+            aria-describedby={prefix + '-email-code-help'}
             maxLength={22}
             required
             value={code}
             onChange={(event) => setCode(event.target.value)}
           />
-          <p id="owner-email-code-help">
+          <p id={prefix + '-email-code-help'}>
             Copia el código que recibiste. Vence en 15 minutos.
           </p>
           <button type="submit" disabled={busy || !canVerify}>

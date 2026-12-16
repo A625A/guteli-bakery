@@ -29,6 +29,10 @@ export async function enqueueOwnerOrderEmail(
     settings,
   );
   if (!destination) return;
+  const backup = activeEmailDestination(
+    await readOwnerEmailDestination(transaction, 'share', 'backup'),
+    settings,
+  );
   const [order] = await transaction
     .select()
     .from(orders)
@@ -68,6 +72,10 @@ export async function enqueueOwnerOrderEmail(
         ...identity,
         ownerEmail: {
           destinationRevision: destination.revision,
+          ...(backup &&
+          backup.email.toLowerCase() !== destination.email.toLowerCase()
+            ? { backupRevision: backup.revision }
+            : {}),
           snapshot: {
             publicId: order.publicId,
             fulfillment: order.fulfillment,

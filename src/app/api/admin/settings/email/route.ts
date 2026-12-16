@@ -10,6 +10,8 @@ import { privateHeaders } from '@/server/privacy/headers';
 import { InvalidMutationOriginError } from '@/server/security/origin';
 
 const responseMessages = {
+  SAVED: [200, 'Dirección guardada.'],
+  DUPLICATE_EMAIL: [409, 'Elige una dirección distinta para cada correo.'],
   VERIFICATION_REQUESTED: [
     200,
     'Solicitamos el envío del código. Revisa tu bandeja y el correo no deseado.',
@@ -39,10 +41,7 @@ const responseMessages = {
     400,
     'El código es incorrecto o venció. Verifica lo que copiaste o solicita otro código.',
   ],
-  VERIFICATION_REQUIRED: [
-    409,
-    'Verifica tu correo de respaldo para continuar.',
-  ],
+  VERIFICATION_REQUIRED: [409, 'Verifica tu correo para continuar.'],
   SERVICE_UNAVAILABLE: [
     503,
     'El servicio de correo no está disponible en este entorno.',

@@ -116,7 +116,7 @@ test('owner sees the environment state and manages the address with a real step-
     name: 'Correo de respaldo para pedidos',
   });
   await expect(
-    panel.getByText(/WhatsApp sigue siendo el canal principal/),
+    panel.getByText(/Solo se usa si el proveedor rechaza/),
   ).toBeVisible();
   const email = panel.getByRole('textbox', { name: 'Correo de respaldo' });
   const send = panel.getByRole('button', { name: 'Enviar código al correo' });
@@ -132,6 +132,20 @@ test('owner sees the environment state and manages the address with a real step-
       panel.getByText('No disponible en este entorno'),
     ).toBeVisible();
     await expect(send).toBeDisabled();
+    const primary = page.getByRole('region', {
+      name: 'Correo principal para pedidos',
+    });
+    await primary
+      .getByLabel('Correo principal', { exact: true })
+      .fill('shop@example.test');
+    await primary.getByRole('button', { name: 'Guardar correo' }).click();
+    await expect(primary.getByRole('status')).toHaveText('Dirección guardada.');
+    await email.fill('backup@example.test');
+    await panel.getByRole('button', { name: 'Guardar correo' }).click();
+    await expect(panel.getByRole('status')).toHaveText('Dirección guardada.');
+    await page.reload();
+    await expect(primary.getByText('shop@example.test')).toBeVisible();
+    await expect(panel.getByText('backup@example.test')).toBeVisible();
     expect(await readMailbox(mailbox)).toEqual([]);
     return;
   }

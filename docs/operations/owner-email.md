@@ -1,11 +1,11 @@
-# Correo de respaldo para pedidos
+# Correos de pedidos
 
-En el panel, abre **Configuración → Correo de respaldo para pedidos** con una cuenta de propietario. WhatsApp sigue siendo el canal principal y el panel conserva el registro del pedido. El correo configurado aquí se usa para avisos de pedidos. Las credenciales y los mecanismos de recuperación de la cuenta siguen en **Seguridad de mi cuenta**.
+En el panel, abre **Configuración → Correo principal o Correo de respaldo** con una cuenta de propietario. WhatsApp sigue siendo el canal principal y el panel conserva el registro del pedido. Puedes guardar ambos correos sin servicio de envío. Cada dirección se verifica y activa por separado. El respaldo solo se usa después de un rechazo definitivo de la API al enviar al principal. Una respuesta incierta se reintenta con el mismo destinatario. Los rebotes posteriores a la aceptación requieren revisión en el proveedor. Las credenciales y los mecanismos de recuperación de la cuenta siguen en **Seguridad de mi cuenta**.
 
 ## Gestionar el correo desde el panel
 
 1. En **Confirmar mi identidad**, introduce el código de tu autenticador. La sesión dispone de diez minutos para las acciones que envían correo, verifican un código o activan los avisos.
-2. En **Correo de respaldo**, escribe la dirección y selecciona **Enviar código al correo**. Si cambias la dirección desde una configuración existente, esta acción desactiva los avisos anteriores. Abre la bandeja de entrada o de correo no deseado.
+2. En cada sección, escribe una dirección diferente y selecciona **Guardar correo**. Cuando el servicio esté disponible, elige **Enviar código al correo**. Si cambias la dirección desde una configuración existente, esta acción desactiva los avisos anteriores. Abre la bandeja de entrada o de correo no deseado.
 3. Copia el código recibido y selecciona **Verificar correo** dentro de los 15 minutos siguientes. Si vence, solicita otro código. Cada solicitud invalida el código anterior.
 4. Usa **Enviar correo de prueba** para comprobar la recepción en el mismo buzón. El contenido de prueba es fijo y carece de información de pedidos o credenciales. El panel informa de la aceptación por el proveedor.
 5. Selecciona **Activar avisos**. El panel informa **En pausa** cuando la configuración está guardada y las guardas del servidor todavía impiden enviar pedidos. **Desactivar avisos** queda disponible cuando el envío está activado en la configuración, incluso durante una incidencia del proveedor.

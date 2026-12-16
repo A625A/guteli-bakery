@@ -1,3 +1,4 @@
+import { OWNER_EMAIL_SETTINGS_ID } from '../../src/server/notifications/email-destination';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -392,7 +393,10 @@ suite('least privilege runtime login', () => {
     const { updateOwnerEmail } =
       await import('@/server/notifications/manage-owner-email');
     const settings = readEmailSettings(ownerEmailTestEnv)!;
-    const [initial] = await database.select().from(ownerEmailSettings);
+    const [initial] = await database
+      .select()
+      .from(ownerEmailSettings)
+      .where(eq(ownerEmailSettings.id, OWNER_EMAIL_SETTINGS_ID));
     let code = '';
     const fetchImpl: typeof fetch = async (_, init) => {
       const payload = JSON.parse(String(init?.body));
@@ -427,7 +431,10 @@ suite('least privilege runtime login', () => {
     expect(
       (await updateOwnerEmail(ownerHeaders, issue, randomUUID(), options)).code,
     ).toBe('VERIFICATION_REQUESTED');
-    const [pending] = await database.select().from(ownerEmailSettings);
+    const [pending] = await database
+      .select()
+      .from(ownerEmailSettings)
+      .where(eq(ownerEmailSettings.id, OWNER_EMAIL_SETTINGS_ID));
     expect(
       (
         await updateOwnerEmail(
@@ -438,7 +445,10 @@ suite('least privilege runtime login', () => {
         )
       ).code,
     ).toBe('VERIFIED');
-    const [verified] = await database.select().from(ownerEmailSettings);
+    const [verified] = await database
+      .select()
+      .from(ownerEmailSettings)
+      .where(eq(ownerEmailSettings.id, OWNER_EMAIL_SETTINGS_ID));
     expect(
       (
         await updateOwnerEmail(

@@ -30,6 +30,7 @@ import {
   readOwnerEmailDestination,
   verifiedDestinationEmail,
   type OwnerEmailDestination,
+  type EmailSlot,
 } from './email-destination';
 import { sendOwnerEmail } from './email-provider';
 import {
@@ -41,13 +42,22 @@ import {
 
 const MINUTE_MS = 60_000;
 const revision = z.uuid();
+const slot = z.enum(['primary', 'backup']).optional();
 export const ownerEmailMutation = z.discriminatedUnion('action', [
   z.strictObject({
+    action: z.literal('save'),
+    slot,
+    revision,
+    email: emailAddress,
+  }),
+  z.strictObject({
+    slot,
     action: z.literal('request-verification'),
     revision,
     email: emailAddress,
   }),
   z.strictObject({
+    slot,
     action: z.literal('verify'),
     revision,
     code: z
@@ -55,9 +65,9 @@ export const ownerEmailMutation = z.discriminatedUnion('action', [
       .trim()
       .regex(/^[A-Za-z0-9_-]{22}$/),
   }),
-  z.strictObject({ action: z.literal('enable'), revision }),
-  z.strictObject({ action: z.literal('disable'), revision }),
-  z.strictObject({ action: z.literal('test'), revision }),
+  z.strictObject({ slot, action: z.literal('enable'), revision }),
+  z.strictObject({ slot, action: z.literal('disable'), revision }),
+  z.strictObject({ slot, action: z.literal('test'), revision }),
 ]);
 export type OwnerEmailMutation = z.infer<typeof ownerEmailMutation>;
 
@@ -68,7 +78,6 @@ const limits = {
 } as const;
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
-const destinationFilter = eq(ownerEmailSettings.id, OWNER_EMAIL_SETTINGS_ID);
 
 function describeDestination(
   destination: OwnerEmailDestination,
@@ -105,9 +114,12 @@ function describeDestination(
 
 export type OwnerEmailStatus = ReturnType<typeof describeDestination>;
 
-export async function getOwnerEmailStatus(actor: AuthorizedActor) {
+export async function getOwnerEmailStatus(
+  actor: AuthorizedActor,
+  slot: EmailSlot = 'primary',
+) {
   authorizeOwnerAccess(actor);
-  const destination = await readOwnerEmailDestination(db);
+  const destination = await readOwnerEmailDestination(db, undefined, slot);
   if (!destination) throw new Error('Owner email settings are missing');
   return describeDestination(destination, process.env, new Date());
 }
@@ -115,6 +127,8 @@ export async function getOwnerEmailStatus(actor: AuthorizedActor) {
 type Outcome =
   | {
       code:
+        | 'SAVED'
+        | 'DUPLICATE_EMAIL'
         | 'VERIFICATION_REQUESTED'
         | 'VERIFIED'
         | 'ENABLED'
@@ -146,8 +160,13 @@ export async function updateOwnerEmail(
   const provider = readEmailProviderSettings(env);
 
   const prepared = await db.transaction(async (tx) => {
-    const destination = await readOwnerEmailDestination(tx, 'update');
+    // Always lock in the same order, including concurrent changes to both addresses.
+    const primary = await readOwnerEmailDestination(tx, 'update');
+    const backup = await readOwnerEmailDestination(tx, 'update', 'backup');
+    const destination = change.slot === 'backup' ? backup : primary;
+    const other = change.slot === 'backup' ? primary : backup;
     if (!destination) throw new Error('Owner email settings are missing');
+    const destinationId = destination.id;
     const { actor: current, now } = await revalidateActorAfterLock(tx, actor);
     authorizeOwnerAccess(current);
     if (change.action !== 'disable')
@@ -167,7 +186,7 @@ export async function updateOwnerEmail(
       await tx.insert(auditLogs).values({
         actorId: current.userId,
         entityType: 'OWNER_EMAIL_SETTINGS',
-        entityId: OWNER_EMAIL_SETTINGS_ID,
+        entityId: destinationId,
         action,
         requestId,
       });
@@ -180,12 +199,34 @@ export async function updateOwnerEmail(
       const [saved] = await tx
         .update(ownerEmailSettings)
         .set({ ...values, revision: randomUUID() })
-        .where(destinationFilter)
+        .where(eq(ownerEmailSettings.id, destinationId))
         .returning();
       await audit(action);
       return saved;
     }
 
+    if (
+      'email' in change &&
+      other?.email?.toLowerCase() === change.email.toLowerCase()
+    )
+      return outcome('DUPLICATE_EMAIL');
+    if (change.action === 'save') {
+      if (destination.email === change.email) return outcome('SAVED');
+      return outcome(
+        'SAVED',
+        await update(
+          {
+            email: change.email,
+            enabled: false,
+            verifiedAt: null,
+            providerFingerprint: null,
+            challengeDigest: null,
+            challengeExpiresAt: null,
+          },
+          'OWNER_EMAIL_SAVED',
+        ),
+      );
+    }
     if (change.action === 'disable') {
       if (!destination.enabled) return outcome('DISABLED');
       return outcome(
@@ -233,7 +274,7 @@ export async function updateOwnerEmail(
         message: {
           to: change.email,
           key: saved.revision,
-          subject: 'Verifica tu correo de respaldo — Güteli',
+          subject: 'Verifica tu correo para pedidos — Güteli',
           text: `Copia este código en Configuración de la tienda: ${code}\n\nEl código vence en 15 minutos y solo se puede usar una vez.`,
         },
       };
@@ -282,8 +323,8 @@ export async function updateOwnerEmail(
       message: {
         to,
         key: randomUUID(),
-        subject: 'Prueba de correo de respaldo — Güteli',
-        text: 'Este mensaje comprueba el correo de respaldo configurado en tu panel de Güteli.',
+        subject: 'Prueba de correo para pedidos — Güteli',
+        text: 'Este mensaje comprueba el correo configurado en tu panel de Güteli.',
       },
     };
   });

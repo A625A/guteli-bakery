@@ -1,3 +1,4 @@
+import { OWNER_EMAIL_SETTINGS_ID } from '../../src/server/notifications/email-destination';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 
@@ -1047,7 +1048,12 @@ describe('owner backup email with real admin sessions and PostgreSQL', () => {
   const backupEmail = 'new-destination@example.test';
   const path = '/api/admin/settings/email';
   const destination = async () =>
-    (await db.select().from(ownerEmailSettings))[0];
+    (
+      await db
+        .select()
+        .from(ownerEmailSettings)
+        .where(eq(ownerEmailSettings.id, OWNER_EMAIL_SETTINGS_ID))
+    )[0];
   let messages: { to: string[]; subject: string; text: string }[];
   let providerStatus: number;
 
@@ -1082,6 +1088,43 @@ describe('owner backup email with real admin sessions and PostgreSQL', () => {
   }
   const codeFrom = (message: { text: string }) =>
     /: ([\w-]{22})\n/.exec(message.text)![1];
+
+  it('saves distinct unverified inboxes without a provider and never sends on save', async () => {
+    const { jar } = await enrolledOwner();
+    vi.stubEnv('EMAIL_PROVIDER_READY', 'false');
+    const [backup] = await db
+      .select()
+      .from(ownerEmailSettings)
+      .where(eq(ownerEmailSettings.id, '00000000-0000-4000-8000-000000000002'));
+    const primary = await destination();
+    const save = {
+      action: 'save',
+      slot: 'primary',
+      email: 'shop@example.test',
+      revision: primary.revision,
+    };
+    expect((await post(jar, save)).status).toBe(200);
+    expect(
+      (await post(jar, { ...save, slot: 'backup', revision: backup.revision }))
+        .status,
+    ).toBe(409);
+    expect(
+      (
+        await post(jar, {
+          ...save,
+          slot: 'backup',
+          email: backupEmail,
+          revision: backup.revision,
+        })
+      ).status,
+    ).toBe(200);
+    expect(await destination()).toMatchObject({
+      email: save.email,
+      enabled: false,
+      verifiedAt: null,
+    });
+    expect(messages).toEqual([]);
+  });
 
   it('requires a verified OWNER, trusted origin and recent actual MFA for destination and enable', async () => {
     const actor = await enrolledOwner();
@@ -1280,7 +1323,8 @@ describe('owner backup email with real admin sessions and PostgreSQL', () => {
     ).toBe(400);
     await db
       .update(ownerEmailSettings)
-      .set({ challengeExpiresAt: new Date(0) });
+      .set({ challengeExpiresAt: new Date(0) })
+      .where(eq(ownerEmailSettings.id, OWNER_EMAIL_SETTINGS_ID));
     expect(
       (
         await post(jar, {

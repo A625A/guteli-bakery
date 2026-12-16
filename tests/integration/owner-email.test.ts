@@ -1,3 +1,7 @@
+import {
+  OWNER_EMAIL_SETTINGS_ID,
+  BACKUP_EMAIL_SETTINGS_ID,
+} from '@/server/notifications/email-destination';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
@@ -39,14 +43,21 @@ let now = new Date();
 let identity: { orderId: string; requestId: string };
 const settings = () => readEmailSettings(ownerEmailTestEnv)!;
 
-async function setDestination(email: string, enabled = true) {
-  return database.update(ownerEmailSettings).set({
-    email,
-    enabled,
-    verifiedAt: now,
-    revision: randomUUID(),
-    providerFingerprint: emailProviderFingerprint(settings()),
-  });
+async function setDestination(
+  email: string,
+  enabled = true,
+  id = OWNER_EMAIL_SETTINGS_ID,
+) {
+  return database
+    .update(ownerEmailSettings)
+    .set({
+      email,
+      enabled,
+      verifiedAt: now,
+      revision: randomUUID(),
+      providerFingerprint: emailProviderFingerprint(settings()),
+    })
+    .where(eq(ownerEmailSettings.id, id));
 }
 const event = async () =>
   (
@@ -154,6 +165,7 @@ it('concurrent scheduled invocations claim one email and record acceptance, with
 });
 
 it('retries uncertain failures with identical bytes, recipient and idempotency key after order edits', async () => {
+  await setDestination('backup@example.test', true, BACKUP_EMAIL_SETTINGS_ID);
   await enqueue();
   const fetchImpl = vi
     .fn<typeof fetch>()
@@ -520,4 +532,34 @@ it('keeps a blocked event terminal when an earlier lease finishes late', async (
     deliveryStatus: 'UNKNOWN',
     lastErrorCode: 'EMAIL_DESTINATION_CHANGED',
   });
+});
+
+it('routes only an explicitly rejected message to the verified backup using a new key', async () => {
+  await setDestination('backup@example.test', true, BACKUP_EMAIL_SETTINGS_ID);
+  await enqueue();
+  const fetchImpl = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response(null, { status: 422 }))
+    .mockResolvedValueOnce(Response.json({ id: randomUUID() }));
+  const options = { database, settings: settings(), fetchImpl, now: () => now };
+  expect(await processNextOwnerEmail(options)).toBe('RETRY');
+  expect(await processNextOwnerEmail(options)).toBe('ACCEPTED');
+  expect(await processNextOwnerEmail(options)).toBe('IDLE');
+  expect(
+    fetchImpl.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).to),
+  ).toEqual([['owner@example.test'], ['backup@example.test']]);
+  expect(fetchImpl.mock.calls[0][1]?.headers).not.toEqual(
+    fetchImpl.mock.calls[1][1]?.headers,
+  );
+});
+
+it('never redirects a rejected message to a replacement backup', async () => {
+  await setDestination('backup@example.test', true, BACKUP_EMAIL_SETTINGS_ID);
+  await enqueue();
+  const fetchImpl = vi.fn(async () => new Response(null, { status: 422 }));
+  const options = { database, settings: settings(), fetchImpl, now: () => now };
+  expect(await processNextOwnerEmail(options)).toBe('RETRY');
+  await setDestination('changed@example.test', true, BACKUP_EMAIL_SETTINGS_ID);
+  expect(await processNextOwnerEmail(options)).toBe('BLOCKED');
+  expect(fetchImpl).toHaveBeenCalledTimes(1);
 });
