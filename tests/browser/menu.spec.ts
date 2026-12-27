@@ -269,6 +269,31 @@ test('uses a four-card product row on wide screens', async ({ page }) => {
   }
 });
 
+test('fits product photos to their frame without inline styles', async ({
+  page,
+}) => {
+  await page.goto('/menu/');
+  const photos = page.locator('.product-card__photo');
+  await expect(photos).toHaveCount(9);
+
+  // La CSP de producción descarta el atributo style que genera next/image.
+  const misplaced = await photos.evaluateAll(
+    (images) =>
+      images.filter((image) => {
+        image.removeAttribute('style');
+        const photo = image.getBoundingClientRect();
+        const frame = image.parentElement!.getBoundingClientRect();
+        return (
+          Math.abs(photo.x - frame.x) > 1 ||
+          Math.abs(photo.y - frame.y) > 1 ||
+          Math.abs(photo.width - frame.width) > 1 ||
+          Math.abs(photo.height - frame.height) > 1
+        );
+      }).length,
+  );
+  expect(misplaced).toBe(0);
+});
+
 test('uses the supplied product photographs in the menu and cart', async ({
   page,
 }) => {
