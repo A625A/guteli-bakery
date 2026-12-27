@@ -827,8 +827,13 @@ h1 {
   isolation: isolate;
 }
 
+/* La CSP de producción bloquea los estilos en línea que next/image usa con fill. */
 .product-card__photo,
 .cart-line__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
 }
 
