@@ -77,14 +77,6 @@ test('homepage presents the banner-led factual ordering path', async ({
       name: 'Güteli Bakery: pretzels, bagels y panes por encargo',
     }),
   ).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Ver el menú' })).toHaveAttribute(
-    'href',
-    '/menu/',
-  );
-  await expect(
-    page.getByRole('link', { name: 'Preparar mi pedido' }),
-  ).toHaveAttribute('href', '/cart/');
-
   await expect(
     page.getByRole('region', { name: 'Precios del menú' }),
   ).toHaveCount(0);
@@ -94,17 +86,11 @@ test('homepage presents the banner-led factual ordering path', async ({
       .getByRole('listitem'),
   ).toHaveCount(3);
   await expect(
-    page.getByText('Haz tu pedido con 2 días de anticipación.', {
-      exact: true,
-    }),
+    page.getByRole('heading', { level: 2, name: 'Nuestros productos' }),
   ).toBeVisible();
-  await expect(
-    page
-      .getByRole('complementary', { name: 'Antes de pedir' })
-      .getByText('El pedido queda sujeto a confirmación por WhatsApp', {
-        exact: true,
-      }),
-  ).toBeVisible();
+  await expect(page.locator('.store-notice')).toHaveText(
+    /^Pide hoy y recíbelo desde el \p{L}+ \d{1,2} de \p{L}+\. Entregamos a domicilio\.$/u,
+  );
 });
 
 test('ordering guide uses decorative bakery symbols instead of visible step numbers', async ({
@@ -274,7 +260,7 @@ test('fits product photos to their frame without inline styles', async ({
 }) => {
   await page.goto('/menu/');
   const photos = page.locator('.product-card__photo');
-  await expect(photos).toHaveCount(9);
+  await expect(photos).toHaveCount(10);
 
   // La CSP de producción descarta el atributo style que genera next/image.
   const misplaced = await photos.evaluateAll(
@@ -301,10 +287,10 @@ test('uses the supplied product photographs in the menu and cart', async ({
   await page.goto('/menu/');
 
   const productPhotos = page.locator('.product-card__photo');
-  await expect(productPhotos).toHaveCount(9);
+  await expect(productPhotos).toHaveCount(10);
   await expect(
     page.locator('.product-card__photo[loading="eager"]'),
-  ).toHaveCount(9);
+  ).toHaveCount(10);
   await expect
     .poll(() =>
       productPhotos.evaluateAll((images) =>
@@ -324,9 +310,7 @@ test('uses the supplied product photographs in the menu and cart', async ({
     page.getByRole('img', { name: 'Tomate y albahaca de Bagels' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('img', {
-      name: 'Nuditos: ilustración de categoría, no fotografía de producto',
-    }),
+    page.getByRole('img', { name: 'Nuditos de Nuditos' }),
   ).toBeVisible();
 
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -359,11 +343,7 @@ test('uses the supplied product photographs in the menu and cart', async ({
     .getByRole('button', { name: 'Agregar Nuditos de Nuditos' })
     .click();
   await page.getByRole('link', { name: 'Carrito, 3 productos' }).click();
-  await expect(
-    page.getByRole('img', {
-      name: 'Nuditos: ilustración de categoría, no fotografía de producto',
-    }),
-  ).toHaveCount(0);
+  await expect(page.locator('.cart-line__photo')).toHaveCount(3);
 });
 
 test('prioritizes only the first two product photos in a populated cart', async ({

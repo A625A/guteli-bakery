@@ -4,15 +4,12 @@ import { useState } from 'react';
 
 import { useCart } from '@/components/cart/CartProvider';
 import { ProductCard } from '@/components/menu/ProductCard';
-import { filterMenuProducts, type MenuFilterId } from '@/domain/menu';
+import {
+  filterMenuProducts,
+  menuFilters,
+  type MenuFilterId,
+} from '@/domain/menu';
 import type { PublicCategoryDto } from '@/server/products/types';
-
-const menuFilters: readonly { id: MenuFilterId; label: string }[] = [
-  { id: 'all', label: 'Todos' },
-  { id: 'pretzels', label: 'Pretzels' },
-  { id: 'bagels', label: 'Bagels' },
-  { id: 'breads', label: 'Panes' },
-];
 
 export function MenuCatalog({
   categories,

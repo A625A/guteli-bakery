@@ -1,31 +1,28 @@
 'use client';
 
 import Link from 'next/link';
-import type { ReactNode } from 'react';
 
 import { useCart } from '@/components/cart/CartProvider';
+import { StoreIcon } from '@/components/shared/StoreIcon';
+import { formatGTQ } from '@/lib/money';
 
-export function CartBadge({
-  icon,
-  isCurrent = false,
-}: {
-  icon?: ReactNode;
-  isCurrent?: boolean;
-}) {
-  const { hydrated, itemCount } = useCart();
+export function CartBadge({ isCurrent = false }: { isCurrent?: boolean }) {
+  const { hydrated, itemCount, subtotal } = useCart();
   const itemLabel = itemCount === 1 ? 'producto' : 'productos';
 
   return (
     <Link
-      className="site-nav__link cart-badge"
+      className="cart-badge"
       href="/cart/"
       aria-current={isCurrent ? 'page' : undefined}
       aria-label={
         hydrated ? `Carrito, ${itemCount} ${itemLabel}` : 'Carrito, cargando'
       }
     >
-      {icon}
-      <span className="site-nav__label">Carrito</span>
+      <StoreIcon name="bag" />
+      <span className="cart-badge__total" aria-hidden="true">
+        {hydrated && itemCount > 0 ? formatGTQ(subtotal) : 'Carrito'}
+      </span>
       <span className="cart-badge__count" aria-hidden="true">
         {hydrated ? itemCount : '…'}
       </span>

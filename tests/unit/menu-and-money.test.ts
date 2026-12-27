@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { operationalCopy } from '@/content/business';
-import { filterMenuProducts, getMenuGuidance } from '@/domain/menu';
+import {
+  filterMenuProducts,
+  getFullProductName,
+  getMenuGuidance,
+  getUnitPriceMinor,
+} from '@/domain/menu';
+import { formatLongDate } from '@/lib/date';
 import { formatGTQ } from '@/lib/money';
 import type { PublicCategoryDto } from '@/server/products/types';
 
@@ -117,5 +123,36 @@ describe('persistent menu', () => {
       deliveryCost: 'Costo de envío por confirmar según ubicación',
       confirmation: 'El pedido queda sujeto a confirmación por WhatsApp',
     });
+  });
+});
+
+describe('store labels', () => {
+  const category = (name: string) => ({ id: 'c', slug: 'c', name });
+
+  it.each([
+    ['Pretzels', 'Originales', 'Pretzels originales'],
+    ['Bagels', 'Queso y pepperoni', 'Bagels de queso y pepperoni'],
+    ['Burger buns', 'Burger buns', 'Burger buns'],
+    ['Nuditos', 'Nuditos', 'Nuditos'],
+    ['Pretzels', 'Pretzel de canela', 'Pretzel de canela'],
+  ])('names %s / %s as a full product', (categoryName, name, expected) => {
+    expect(getFullProductName({ name, category: category(categoryName) })).toBe(
+      expected,
+    );
+  });
+
+  it('shows a unit price only when the sale unit makes it exact', () => {
+    expect(
+      getUnitPriceMinor({ priceMinor: 7500, saleUnit: 'Bolsa de 5' }),
+    ).toBe(1500);
+    expect(
+      getUnitPriceMinor({ priceMinor: 7500, saleUnit: 'Bolsa de 7' }),
+    ).toBeNull();
+    expect(getUnitPriceMinor({ priceMinor: 6000, saleUnit: null })).toBeNull();
+  });
+
+  it('writes the delivery date in Spanish', () => {
+    expect(formatLongDate('2026-12-29')).toBe('martes 29 de diciembre');
+    expect(() => formatLongDate('2026-02-31')).toThrow(RangeError);
   });
 });

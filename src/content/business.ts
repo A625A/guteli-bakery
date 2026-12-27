@@ -19,3 +19,9 @@ export const primaryNavigation = [
   { href: '/cart/', label: 'Carrito' },
   { href: '/contact/', label: 'Contacto' },
 ] as const;
+
+export const headerNavigation = [
+  { href: '/menu/', label: 'Menú' },
+  { href: '/#como-pedir', label: 'Cómo pedir' },
+  { href: '/contact/', label: 'Contacto' },
+] as const;
