@@ -6,6 +6,7 @@ import {
   primaryNavigation,
   siteConfig,
 } from '@/content/business';
+import { PretzelMark } from '@/components/shared/BrandMark';
 import { publicSiteConfig } from '@/config/public-site';
 import { buildWhatsAppUrl } from '@/lib/whatsapp';
 
@@ -22,6 +23,7 @@ export function SiteFooter() {
     <footer className="site-footer">
       <div className="site-footer__inner">
         <div className="site-footer__facts">
+          <PretzelMark className="site-footer__mark" />
           <p className="site-footer__brand">{siteConfig.name}</p>
           {commercialOrdersEnabled() ? (
             <p>Pedidos con {siteConfig.advanceDays} días de anticipación.</p>

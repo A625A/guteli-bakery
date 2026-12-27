@@ -28,7 +28,7 @@ describe('published image transfer budget', () => {
       })),
     );
 
-    expect(productImages).toHaveLength(9);
+    expect(productImages).toHaveLength(10);
     expect(sizes.filter(({ size }) => size > 70_000)).toEqual([]);
   });
 });

@@ -11,9 +11,8 @@ const routes = [
 ] as const;
 
 const navigationDestinations = [
-  { name: 'Inicio', path: '/' },
   { name: 'Menú', path: '/menu/' },
-  { name: 'Carrito, 0 productos', path: '/cart/' },
+  { name: 'Cómo pedir', path: '/#como-pedir' },
   { name: 'Contacto', path: '/contact/' },
 ] as const;
 
@@ -31,7 +30,11 @@ test('uses Carrito as the only checkout destination', async ({ page }) => {
     page.getByRole('link', { name: 'Pedido', exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole('link', { name: 'Preparar mi pedido' }),
+    page.getByRole('link', { name: 'Carrito, 0 productos' }),
+  ).toHaveAttribute('href', '/cart/');
+  await page.getByRole('button', { name: 'Agregar Nuditos' }).click();
+  await expect(
+    page.getByRole('link', { name: 'Elegir fecha y entrega' }),
   ).toHaveAttribute('href', '/cart/');
 
   await page.goto('/order/');
@@ -128,25 +131,18 @@ test('homepage uses the approved accessible banner treatment', async ({
     }),
   ).toBeVisible();
   await expect(page.locator('.home-hero')).toHaveCount(0);
-  await expect(page.locator('.home-menu-preview')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Ver el menú' })).toHaveAttribute(
-    'href',
-    '/menu/',
-  );
+  await expect(page.getByTestId('store-card')).toHaveCount(10);
 });
 
-test('menu uses approved product photography with one honest fallback', async ({
+test('menu uses approved product photography for every product', async ({
   page,
 }) => {
   await page.goto('/menu/');
 
   await expect(page.getByTestId('product-card')).toHaveCount(10);
   await expect(page.locator('.product-card__media')).toHaveCount(10);
-  await expect(page.locator('.product-card img')).toHaveCount(9);
-  await expect(page.locator('.product-card__art-note')).toHaveCount(1);
-  await expect(page.locator('.product-card__art-note')).toHaveText(
-    'Ilustración de categoría',
-  );
+  await expect(page.locator('.product-card img')).toHaveCount(10);
+  await expect(page.locator('.product-card__art-note')).toHaveCount(0);
 });
 
 const viewports = [
@@ -182,7 +178,7 @@ for (const viewport of responsiveViewports) {
 test('reduced motion disables smooth scrolling and shortens link transitions', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/ruta-inexistente/');
   const action = page.getByRole('link', { name: 'Ver el menú' });
   await expect(page.locator('html')).toHaveAttribute(
     'data-scroll-behavior',
@@ -231,7 +227,7 @@ for (const viewport of viewports) {
   });
 }
 
-test('desktop navigation exposes the approved four destinations', async ({
+test('desktop navigation exposes the approved destinations', async ({
   page,
 }) => {
   await page.goto('/');
@@ -247,7 +243,7 @@ test('desktop navigation exposes the approved four destinations', async ({
   }
 });
 
-test('header identifies the current destination and keeps its icons decorative', async ({
+test('header identifies the current destination and keeps its awning decorative', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -258,14 +254,12 @@ test('header identifies the current destination and keeps its icons decorative',
     navigation.getByRole('link', { name: 'Menú', exact: true }),
   ).toHaveAttribute('aria-current', 'page');
   await expect(
-    navigation.getByRole('link', { name: 'Inicio', exact: true }),
+    navigation.getByRole('link', { name: 'Contacto', exact: true }),
   ).not.toHaveAttribute('aria-current');
-
-  const navigationIcons = navigation.locator('.site-nav__icon');
-  await expect(navigationIcons).toHaveCount(4);
-  for (const icon of await navigationIcons.all()) {
-    await expect(icon).toHaveAttribute('aria-hidden', 'true');
-  }
+  await expect(page.locator('.site-awning')).toHaveAttribute(
+    'aria-hidden',
+    'true',
+  );
 });
 
 test('desktop header omits the hanging decorative seal', async ({ page }) => {
@@ -275,7 +269,7 @@ test('desktop header omits the hanging decorative seal', async ({ page }) => {
   await expect(page.locator('.site-header__seal')).toHaveCount(0);
 });
 
-test('mobile menu exposes the approved four destinations', async ({ page }) => {
+test('mobile menu exposes the approved destinations', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
 

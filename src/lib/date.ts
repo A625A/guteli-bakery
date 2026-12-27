@@ -53,6 +53,23 @@ export function getMinimumOrderDate(
   return addCalendarDays(getGuatemalaDate(now), advanceDays);
 }
 
+const longDateFormatter = new Intl.DateTimeFormat('es-GT', {
+  timeZone: 'UTC',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
+
+export function formatLongDate(date: string): string {
+  if (!parseIsoDate(date)) {
+    throw new RangeError('Expected a valid YYYY-MM-DD date.');
+  }
+
+  return longDateFormatter
+    .format(new Date(`${date}T00:00:00Z`))
+    .replace(',', '');
+}
+
 function parseIsoDate(value: string): DateParts | null {
   const match = isoDatePattern.exec(value);
 

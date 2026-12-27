@@ -6,78 +6,7 @@ import { useRef, type MouseEvent } from 'react';
 
 import { CartBadge } from '@/components/cart/CartBadge';
 import { BrandMark } from '@/components/shared/BrandMark';
-import { primaryNavigation } from '@/content/business';
-
-type NavigationIconName = 'home' | 'menu' | 'cart' | 'contact';
-
-const navigationIcons: Record<
-  (typeof primaryNavigation)[number]['href'],
-  NavigationIconName
-> = {
-  '/': 'home',
-  '/menu/': 'menu',
-  '/cart/': 'cart',
-  '/contact/': 'contact',
-};
-
-function NavigationIcon({ name }: { name: NavigationIconName }) {
-  const commonProps = {
-    className: 'site-nav__icon',
-    viewBox: '0 0 32 32',
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 2,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-    'aria-hidden': true,
-  };
-
-  if (name === 'home') {
-    return (
-      <svg {...commonProps}>
-        <path d="M4.5 14.5 16 4l11.5 10.5" />
-        <path d="M7.5 13v14h17V13M13 27v-8h6v8" />
-        <path className="site-nav__icon-accent" d="M20.5 7.9 24 11V6h-3.5" />
-      </svg>
-    );
-  }
-
-  if (name === 'menu') {
-    return (
-      <svg {...commonProps}>
-        <ellipse cx="12" cy="15.5" rx="6.8" ry="9" />
-        <ellipse cx="20" cy="15.5" rx="6.8" ry="9" />
-        <path
-          className="site-nav__icon-accent"
-          d="M10 23.5c2.8 2.4 9.2 2.4 12 0"
-        />
-      </svg>
-    );
-  }
-
-  if (name === 'cart') {
-    return (
-      <svg {...commonProps}>
-        <path d="M7 11h18l-1.5 15h-15L7 11Z" />
-        <path d="M12 12V9a4 4 0 0 1 8 0v3" />
-        <path
-          className="site-nav__icon-accent"
-          d="M12.5 18.5c2 2.5 5 2.5 7 0"
-        />
-      </svg>
-    );
-  }
-
-  return (
-    <svg {...commonProps}>
-      <path d="M6 24.5 7.6 20A10 10 0 1 1 12 24.3L6 24.5Z" />
-      <path
-        className="site-nav__icon-accent"
-        d="M16 19.7s-4.2-2.4-4.2-5.4a2.4 2.4 0 0 1 4.2-1.6 2.4 2.4 0 0 1 4.2 1.6c0 3-4.2 5.4-4.2 5.4Z"
-      />
-    </svg>
-  );
-}
+import { headerNavigation } from '@/content/business';
 
 function normalizePath(path: string) {
   return path === '/' ? path : path.replace(/\/$/, '');
@@ -97,37 +26,59 @@ function NavigationLabel({ label }: { label: string }) {
   );
 }
 
-function NavigationLinks() {
-  const pathname = usePathname();
-
+function NavigationLinks({ pathname }: { pathname: string }) {
   return (
     <ul className="site-nav">
-      {primaryNavigation.map(({ href, label }) => {
-        const isCurrent = normalizePath(pathname) === normalizePath(href);
-        const icon = <NavigationIcon name={navigationIcons[href]} />;
-
-        return (
-          <li key={href}>
-            {href === '/cart/' ? (
-              <CartBadge icon={icon} isCurrent={isCurrent} />
-            ) : (
-              <Link
-                className="site-nav__link"
-                href={href}
-                aria-current={isCurrent ? 'page' : undefined}
-              >
-                {icon}
-                <NavigationLabel label={label} />
-              </Link>
-            )}
-          </li>
-        );
-      })}
+      {headerNavigation.map(({ href, label }) => (
+        <li key={href}>
+          <Link
+            className="site-nav__link"
+            href={href}
+            aria-current={
+              normalizePath(pathname) === normalizePath(href)
+                ? 'page'
+                : undefined
+            }
+          >
+            <NavigationLabel label={label} />
+          </Link>
+        </li>
+      ))}
     </ul>
   );
 }
 
+function Awning() {
+  return (
+    <svg className="site-awning" aria-hidden="true">
+      <defs>
+        <pattern
+          id="toldo"
+          width="96"
+          height="40"
+          patternUnits="userSpaceOnUse"
+        >
+          <path
+            className="site-awning__orange"
+            d="M0 0h48v18a24 20 0 0 1-48 0Z"
+          />
+          <path
+            className="site-awning__cream"
+            d="M48 0h48v18a24 20 0 0 1-48 0Z"
+          />
+          <path
+            className="site-awning__edge"
+            d="M48.5 18a23.5 19.5 0 0 0 47 0"
+          />
+        </pattern>
+      </defs>
+      <rect width="100%" height="40" fill="url(#toldo)" />
+    </svg>
+  );
+}
+
 export function SiteHeader() {
+  const pathname = usePathname();
   const mobileNavigationRef = useRef<HTMLDetailsElement>(null);
 
   function closeMobileNavigation(event: MouseEvent<HTMLElement>) {
@@ -138,36 +89,41 @@ export function SiteHeader() {
 
   return (
     <header className="site-header">
-      <div className="site-header__inner">
-        <Link
-          className="brand-link"
-          href="/"
-          aria-label="Güteli Bakery, inicio"
-        >
-          <BrandMark />
-        </Link>
-
-        <nav className="desktop-navigation" aria-label="Navegación principal">
-          <NavigationLinks />
-        </nav>
-
-        <details className="mobile-navigation" ref={mobileNavigationRef}>
-          <summary>
-            <span className="mobile-navigation__menu-icon" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-            </span>
-            <span>Abrir menú</span>
-          </summary>
-          <nav
-            aria-label="Navegación principal"
-            onClick={closeMobileNavigation}
+      <div className="site-header__bar">
+        <div className="site-header__inner">
+          <Link
+            className="brand-link"
+            href="/"
+            aria-label="Güteli Bakery, inicio"
           >
-            <NavigationLinks />
+            <BrandMark />
+          </Link>
+
+          <nav className="desktop-navigation" aria-label="Navegación principal">
+            <NavigationLinks pathname={pathname} />
           </nav>
-        </details>
+
+          <CartBadge isCurrent={normalizePath(pathname) === '/cart'} />
+
+          <details className="mobile-navigation" ref={mobileNavigationRef}>
+            <summary>
+              <span className="mobile-navigation__menu-icon" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+              <span className="visually-hidden">Abrir menú</span>
+            </summary>
+            <nav
+              aria-label="Navegación principal"
+              onClick={closeMobileNavigation}
+            >
+              <NavigationLinks pathname={pathname} />
+            </nav>
+          </details>
+        </div>
       </div>
+      <Awning />
     </header>
   );
 }

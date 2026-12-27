@@ -15,6 +15,17 @@ const artworkMarks: Record<string, string> = {
   nuditos: '⌁⌁⌁',
 };
 
+// Foto propia del sitio mientras el producto no tenga una subida en el panel.
+const bundledPhotos: Record<string, string> = {
+  nuditos: '/images/products/nuditos.webp',
+};
+
+export function getProductPhoto(
+  product: Pick<PublicProductDto, 'imageUrl' | 'slug'>,
+): string | null {
+  return product.imageUrl ?? bundledPhotos[product.slug] ?? null;
+}
+
 export function ProductArtwork({
   product,
   variant = 'card',
@@ -25,12 +36,14 @@ export function ProductArtwork({
   const categorySlug = product.category.slug;
   const label = `${product.name} de ${categoryLabel}`;
 
-  if (product.imageUrl) {
+  const photo = getProductPhoto(product);
+
+  if (photo) {
     return (
       <div className={`${baseClass}__media`}>
         <Image
           className={`${baseClass}__photo`}
-          src={product.imageUrl}
+          src={photo}
           alt={variant === 'cart' ? '' : label}
           fill
           loading={eager ? 'eager' : 'lazy'}

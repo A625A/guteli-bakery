@@ -1,7 +1,14 @@
 import { commercialOrdersEnabled } from '@/server/config/commerce';
 import Link from 'next/link';
 
-import { operationalCopy, siteConfig } from '@/content/business';
+import { StoreIcon } from '@/components/shared/StoreIcon';
+import { Storefront } from '@/components/store/Storefront';
+import { publicSiteConfig } from '@/config/public-site';
+import { formatLongDate, getMinimumOrderDate } from '@/lib/date';
+import { buildWhatsAppUrl } from '@/lib/whatsapp';
+
+const largeOrderInquiry =
+  'Hola, quisiera hacer un pedido grande en Güteli Bakery.';
 
 function OrderingStepIcon({
   name,
@@ -52,93 +59,111 @@ function OrderingStepIcon({
   );
 }
 
+function LargeOrders() {
+  const handoff = publicSiteConfig.handoff;
+
+  return (
+    <aside className="store-large-orders" aria-label="Pedidos grandes">
+      <h3>¿Necesitas una cantidad grande?</h3>
+      <p>Cuéntanos qué necesitas y para cuándo, y lo vemos contigo.</p>
+      {handoff.kind === 'live' ? (
+        <a href={buildWhatsAppUrl(handoff.destination, largeOrderInquiry)}>
+          <StoreIcon name="chat" />
+          Escribir por WhatsApp
+        </a>
+      ) : (
+        <Link href="/contact/">
+          <StoreIcon name="chat" />
+          Ir a contacto
+        </Link>
+      )}
+    </aside>
+  );
+}
+
 export default function HomePage() {
+  const ordersEnabled = commercialOrdersEnabled();
+
   return (
     <main id="main-content" className="home-page" tabIndex={-1}>
       <h1 className="visually-hidden">Pretzels, bagels y panes por encargo</h1>
 
-      <section
-        className="home-banner"
-        aria-label="Presentación de Güteli Bakery"
-      >
-        <picture>
-          <source
-            media="(max-width: 767px)"
-            srcSet="/images/guteli-banner-mobile.webp"
-            type="image/webp"
-          />
-          <source srcSet="/images/guteli-banner.webp" type="image/webp" />
-          <img
-            src="/images/guteli-banner.png"
-            alt="Güteli Bakery: pretzels, bagels y panes por encargo"
-            width={1731}
-            height={909}
-            decoding="async"
-            fetchPriority="high"
-          />
-        </picture>
-      </section>
-
-      <section className="home-action-strip" aria-label="Acciones principales">
-        <div className="home-actions">
-          <Link className="button-link button-link--primary" href="/menu/">
-            Ver el menú
-          </Link>
-          <Link className="button-link button-link--secondary" href="/cart/">
-            {commercialOrdersEnabled()
-              ? 'Preparar mi pedido'
-              : 'Explorar mi carrito'}
-          </Link>
-        </div>
-        {commercialOrdersEnabled() ? (
-          <p>Pedidos con {siteConfig.advanceDays} días de anticipación.</p>
-        ) : (
-          <p>
-            Demostración del catálogo. Todavía no recibimos pedidos desde este
-            sitio.
-          </p>
-        )}
-      </section>
-
-      {commercialOrdersEnabled() ? (
-        <section className="ordering-guide">
-          <div className="section-heading ordering-guide__heading">
-            <p className="eyebrow">Tu solicitud, paso a paso</p>
-            <h2>Cómo hacer un pedido</h2>
-          </div>
-          <ol
-            className="ordering-guide__steps"
-            aria-label="Cómo hacer un pedido"
+      <Storefront
+        ordersEnabled={ordersEnabled}
+        largeOrders={<LargeOrders />}
+        banner={
+          <section
+            className="home-banner"
+            aria-label="Presentación de Güteli Bakery"
           >
-            <li>
-              <OrderingStepIcon name="bread-basket" />
-              <div>
-                <h3>Elige del menú</h3>
-                <p>Agrega productos y cantidades al carrito.</p>
-              </div>
-            </li>
-            <li>
-              <OrderingStepIcon name="calendar" />
-              <div>
-                <h3>Completa los datos</h3>
-                <p>Indica la fecha y la dirección de entrega.</p>
-              </div>
-            </li>
-            <li>
-              <OrderingStepIcon name="whatsapp" />
-              <div>
-                <h3>Confirma por WhatsApp</h3>
-                <p>Envía el resumen para coordinar los detalles.</p>
-              </div>
-            </li>
-          </ol>
+            <picture>
+              <source
+                media="(max-width: 767px)"
+                srcSet="/images/guteli-banner-mobile.webp"
+                type="image/webp"
+              />
+              <source srcSet="/images/guteli-banner.webp" type="image/webp" />
+              <img
+                src="/images/guteli-banner.png"
+                alt="Güteli Bakery: pretzels, bagels y panes por encargo"
+                width={1731}
+                height={909}
+                decoding="async"
+                fetchPriority="high"
+              />
+            </picture>
+          </section>
+        }
+        notice={
+          <p className="store-notice">
+            <StoreIcon name="calendar" />
+            {ordersEnabled ? (
+              <span>
+                Pide hoy y recíbelo desde el{' '}
+                <strong>{formatLongDate(getMinimumOrderDate())}</strong>.
+                Entregamos a domicilio.
+              </span>
+            ) : (
+              <span>
+                Demostración del catálogo. Todavía no recibimos pedidos desde
+                este sitio.
+              </span>
+            )}
+          </p>
+        }
+      />
 
-          <aside className="ordering-guide__notice" aria-label="Antes de pedir">
-            <p>
-              Haz tu pedido con {siteConfig.advanceDays} días de anticipación.
-            </p>
-            <p>{operationalCopy.confirmation}</p>
-          </aside>
+      {ordersEnabled ? (
+        <section className="ordering-guide" id="como-pedir">
+          <div className="ordering-guide__frame">
+            <h2>Cómo hacer un pedido</h2>
+            <ol
+              className="ordering-guide__steps"
+              aria-label="Cómo hacer un pedido"
+            >
+              <li>
+                <OrderingStepIcon name="bread-basket" />
+                <div>
+                  <h3>Elige del menú</h3>
+                  <p>Agrega productos y cantidades al carrito.</p>
+                </div>
+              </li>
+              <li>
+                <OrderingStepIcon name="calendar" />
+                <div>
+                  <h3>Completa los datos</h3>
+                  <p>Indica la fecha y la dirección de entrega.</p>
+                </div>
+              </li>
+              <li>
+                <OrderingStepIcon name="whatsapp" />
+                <div>
+                  <h3>Confirma por WhatsApp</h3>
+                  <p>Envía el resumen para coordinar los detalles.</p>
+                </div>
+              </li>
+            </ol>
+          </div>
         </section>
       ) : null}
     </main>

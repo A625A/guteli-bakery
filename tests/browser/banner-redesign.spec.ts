@@ -9,20 +9,9 @@ test('homepage uses the approved banner-led structure', async ({ page }) => {
   await expect(banner).toBeVisible();
   await expect(banner).toHaveAttribute('src', /\/images\/guteli-banner\.png$/);
   await expect(page.locator('.home-banner picture')).toHaveCount(1);
-  await expect(page.locator('.brand-mark__loop')).toHaveCount(2);
+  await expect(page.locator('.brand-mark__symbol')).toHaveCount(1);
   await expect(page.locator('.home-hero__art')).toHaveCount(0);
   await expect(page.locator('.home-hero__wordmark')).toHaveCount(0);
-  await expect(page.locator('.home-menu-preview')).toHaveCount(0);
-  await expect(page.locator('.home-action-strip')).toContainText(
-    'Pedidos con 2 días de anticipación.',
-  );
-  await expect(page.getByRole('link', { name: 'Ver el menú' })).toHaveAttribute(
-    'href',
-    '/menu/',
-  );
-  await expect(
-    page.getByRole('link', { name: 'Preparar mi pedido' }),
-  ).toHaveAttribute('href', '/cart/');
 });
 
 for (const viewport of [
